@@ -15,7 +15,7 @@ Tomate|0||V:3:- P:5:L E:7-10:L|60x50:L
 Paprika|0||V:2-3:- P:5:L E:8-10:L|60x40:L
 Gurke|0||V:4:- P:5:L E:7:L|60x30:L
 Zucchini|0||V:4:D P:5:D E:7-10:D|100x100:D
-Kürbis|0||V:4:- P:5:- E:9-10:-|
+Kürbis|0||V:4:- P:5:- E:9-10:-|100x100:-
 Buschbohne|0||A:5:L E:7-8:L|40x6:L
 Stangenbohne|0||A:5:L E:7-10:L|60x50:L
 Zuckererbse|0||A:3:D E:7:D|40x3:D
@@ -32,13 +32,13 @@ Grünkohl|0||A:5:D P:7:D E:11-12:D|40x40:D
 Brokkoli|0||A:4:D E:7-10:D|50x50:D
 Fenchel|0|i|A:7:D E:10-11:D|40x25:D
 Schalotte|0||P:3:D E:7:D|20x12:D
-Zwiebel|0||P:3-4:- E:8:-|
-Rote Bete|0||A:4-6:- E:7-10:-|
-Kohlrabi|0||V:3:- P:4:- E:6-7:-|
-Schnittlauch|4|si|S:4-9:-|
-Petersilie|4||A:3-7:- E:6-10:-|
-Basilikum|4||V:4:- P:5:- E:6-9:-|
-Dill|4|i|A:4-6:- E:6-9:-|
+Zwiebel|0||P:3-4:- E:8:-|30x10:-
+Rote Bete|0||A:4-6:- E:7-10:-|30x10:-
+Kohlrabi|0||V:3:- P:4:- E:6-7:-|30x30:-
+Schnittlauch|4|si|S:4-9:-|25x25:-
+Petersilie|4||A:3-7:- E:6-10:-|25x10:-
+Basilikum|4||V:4:- P:5:- E:6-9:-|25x25:-
+Dill|4|i|A:4-6:- E:6-9:-|25x10:-
 Salbei|4|si|S:3-4:- E:5-9:-|
 Zitronenmelisse|4|si|E:5-9:- S:10:-|
 Oregano|4|si|E:6-9:- S:3:-|
@@ -62,9 +62,13 @@ Kirsche|3|j|E:6-7:- S:7-8:-|
 Walnuss|3||S:8:- E:9-10:-|
 Himbeere|2|i|E:6-9:- S:8-10:-|
 Johannisbeere|2|j|E:6-7:- S:7-8:-|
-Erdbeere|4|sj|P:8:- W:11:- E:6-7:-|
+Erdbeere|4|sj|P:8:- W:11:- E:6-7:-|60x30:-
 Hecke (Laubgehölz)|2||S:6-7:-|
-Holunder|2|i|E:8-9:- S:2:-|`;
+Holunder|2|i|E:8-9:- S:2:-|
+Feldsalat|0||A:8-9:- E:10-12:-|15x5:-
+Lauch|0||P:5-6:- E:9-11:-|30x15:-
+Knoblauch|0||P:10:- E:7:-|25x10:-
+Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
 
   const list = ROWS.trim().split('\n').map(row => {
     const [name, art, flags, tasks, space] = row.split('|');

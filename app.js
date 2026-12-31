@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 3';
+const APP_VERSION = 'Etappe 4';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
@@ -112,7 +112,9 @@ const VIEWS = {
   year: { title: Calendar.yearTitle, tab: 'calendar', content: Calendar.yearView },
   todo: { title: () => 'To-do', tab: 'calendar', content: Calendar.todoForm },
   suggestion: { title: () => 'Vorschlag', tab: 'calendar', content: Calendar.suggestionForm },
-  beds: { title: 'Beete', content: () => [el('p', { className: 'muted', textContent: 'Der Beetplan kommt in Etappe 4.' })] },
+  beds: { title: 'Beete', content: Beds.plan },
+  bed: { title: 'Beet', tab: 'beds', content: Beds.bedForm },
+  patch: { title: 'Fläche', tab: 'beds', content: Beds.patch },
   backup: { title: 'Sicherung', content: backupView }
 };
 

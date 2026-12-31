@@ -27,6 +27,9 @@ const Store = (() => {
         p.tasks.every(t => t && Number.isInteger(t.from) && t.from >= 1 && t.from <= 12 && Number.isInteger(t.to) && t.to >= 1 && t.to <= 12)) &&
       d.todos.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && Number.isInteger(t.month) &&
         Number.isInteger(t.year) && !!t.done && typeof t.done === 'object') &&
+      d.beds.every(b => b && typeof b.id === 'string' && typeof b.name === 'string' && b.length > 0 && b.width > 0 &&
+        Array.isArray(b.items) && b.items.every(i => i && typeof i.name === 'string' && typeof i.crop === 'string' &&
+          [i.x, i.y, i.w, i.h, i.year].every(Number.isFinite))) &&
       !!d.meta && typeof d.meta === 'object';
   }
 

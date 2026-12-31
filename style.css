@@ -114,3 +114,15 @@ button.month-card.current { border-color: var(--accent); }
 .mini.done { color: var(--muted); text-decoration: line-through; }
 .mini.done .dot { background: var(--accent); }
 .month-sum { margin-top: auto; padding-top: 6px; font-size: 13px; font-weight: 600; }
+.bed { display: block; width: 100%; height: auto; touch-action: manipulation; cursor: pointer; }
+.bed .soil { fill: #3B3128; stroke: #8A7458; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.bed .patch rect { fill: #3A4C3D; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.bed .patch circle { fill: none; stroke: #8FA878; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.bed text { fill: var(--text); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.bed line { stroke-width: 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.bed line.gut { stroke: var(--accent); }
+.bed line.schlecht { stroke: #F0A480; stroke-dasharray: 8 6; }
+.bad-text { color: #F0A480; }
+.filters > button { flex: 1; margin: 0 0 12px; padding: 0 8px; }
+.between.card { padding: 10px 12px 10px 18px; }
+.between.card button { min-width: 56px; font-size: 22px; }
