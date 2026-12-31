@@ -87,5 +87,23 @@ Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
-  return { ARTEN, KINDS, SOURCES, list };
+  /* Standort und "heimisch" sind Gartenwissen, nicht einzeln geprüft.
+     Heimisch = die Art kommt in Deutschland auch wild vor; Zuchtsorten können abweichen. */
+  const HALF = ('Möhre,Radieschen,Rettich,Pflücksalat,Eissalat,Spinat,Mangold,Feldsalat,Rote Bete,Kohlrabi,Brokkoli,Grünkohl,' +
+    'Pastinake,Lauch,Sellerie,Zuckererbse,Schnittlauch,Petersilie,Zitronenmelisse,Minze,Ringelblume,Akelei,Frauenmantel,' +
+    'Krokus,Johannisbeere,Himbeere,Holunder,Pfingstrose,Hecke (Laubgehölz)').split(',');
+  const NATIVE = 'Akelei,Feldsalat,Himbeere,Holunder,Johannisbeere,Kirsche,Kornblume,Möhre,Oregano,Pastinake,Schnittlauch'.split(',');
+  list.forEach(c => {
+    c.sun = HALF.includes(c.name) ? ['S', 'H'] : ['S'];
+    c.native = NATIVE.includes(c.name);
+  });
+
+  /* Katalogeintrag zu einer eigenen Pflanze, auch wenn sie z. B. "Tomate Roma" heißt. */
+  const match = plant => list.find(c => c.name === plant.catalog) ||
+    list.find(c => plant.name === c.name || plant.name.startsWith(c.name + ' '));
+  const sunOf = p => p.sun || (match(p) || {}).sun || [];
+  const nativeOf = p => p.native !== undefined ? p.native : !!(match(p) || {}).native;
+  const SUN = { S: 'Sonne', H: 'Halbschatten', T: 'Schatten' };
+
+  return { ARTEN, KINDS, SOURCES, SUN, list, match, sunOf, nativeOf };
 })();

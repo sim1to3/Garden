@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 4';
+const APP_VERSION = 'Etappe 5';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
@@ -24,8 +24,14 @@ function showUndo(text, undo) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 10000);
 }
 
+/* Orte: am Griff ziehen (oder Pfeiltasten) zum Sortieren. */
 function placesSection() {
-  const rows = Store.get().places.map((place, index) => {
+  const list = el('div', {});
+  const saveOrder = () => {
+    const ids = [...list.children].map(row => row.dataset.id);
+    Store.update(d => { d.places.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); });
+  };
+  Store.get().places.forEach((place, index) => {
     const input = el('input', { type: 'text', value: place.name, maxLength: 40 });
     input.setAttribute('aria-label', 'Name des Ortes');
     input.onchange = () => {
@@ -38,7 +44,39 @@ function placesSection() {
       render();
       showUndo(`„${place.name}“ gelöscht`, () => Store.update(d => { d.places.splice(index, 0, place); }));
     });
-    return el('div', { className: 'row' }, input, remove);
+    const handle = button('≡', null, 'handle');
+    handle.setAttribute('aria-label', `${place.name} verschieben`);
+    const row = el('div', { className: 'row' }, handle, input, remove);
+    row.dataset.id = place.id;
+    /* Die gezogene Zeile bleibt im Dokument stehen, die Nachbarn rücken um sie herum. */
+    const step = up => {
+      const other = up ? row.previousElementSibling : row.nextElementSibling;
+      if (other) list.insertBefore(other, up ? row.nextElementSibling : row);
+      return !!other;
+    };
+    handle.onpointerdown = e => {
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      row.classList.add('dragging');
+      const move = event => {
+        const middle = node => { const r = node.getBoundingClientRect(); return r.top + r.height / 2; };
+        while (row.previousElementSibling && event.clientY < middle(row.previousElementSibling)) step(true);
+        while (row.nextElementSibling && event.clientY > middle(row.nextElementSibling)) step(false);
+      };
+      const end = () => {
+        handle.onpointermove = handle.onpointerup = handle.onpointercancel = null;
+        row.classList.remove('dragging');
+        saveOrder();
+      };
+      handle.onpointermove = move;
+      handle.onpointerup = handle.onpointercancel = end;
+    };
+    handle.onkeydown = e => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      if (step(e.key === 'ArrowUp')) saveOrder();
+    };
+    list.append(row);
   });
 
   const input = el('input', { type: 'text', placeholder: 'Neuer Ort', maxLength: 40 });
@@ -50,7 +88,9 @@ function placesSection() {
   };
   input.onkeydown = e => { if (e.key === 'Enter') add(); };
 
-  return [button('Zurück', () => go('plants'), 'outline back'), ...rows,
+  return [el('h2', { textContent: 'Meine Orte' }),
+    el('p', { className: 'small', textContent: 'Zum Sortieren am Zeichen ≡ ziehen.' }),
+    list,
     el('div', { className: 'row' }, input, button('Hinzufügen', add))];
 }
 
@@ -88,6 +128,7 @@ function backupView() {
   const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 
   return [
+    el('h2', { textContent: 'Sicherung' }),
     el('div', { className: 'card' },
       el('p', { textContent: 'Änderungen werden automatisch gespeichert. Die Sicherungsdatei ist eine zweite Kopie für den Notfall.' }),
       el('p', { className: 'muted', textContent: `Letzte Änderung: ${formatDate(meta.changedAt)}` }),
@@ -107,7 +148,6 @@ const VIEWS = {
   plants: { title: 'Pflanzen', content: Plants.overview },
   catalog: { title: 'Katalog', tab: 'plants', content: Plants.catalog },
   form: { title: 'Pflanze', tab: 'plants', content: Plants.form },
-  places: { title: 'Meine Orte', tab: 'plants', content: placesSection },
   calendar: { title: Calendar.title, content: Calendar.monthView },
   year: { title: Calendar.yearTitle, tab: 'calendar', content: Calendar.yearView },
   todo: { title: () => 'To-do', tab: 'calendar', content: Calendar.todoForm },
@@ -115,14 +155,14 @@ const VIEWS = {
   beds: { title: 'Beete', content: Beds.plan },
   bed: { title: 'Beet', tab: 'beds', content: Beds.bedForm },
   patch: { title: 'Fläche', tab: 'beds', content: Beds.patch },
-  backup: { title: 'Sicherung', content: backupView }
+  settings: { title: 'Einstellungen', content: () => [...placesSection(), ...backupView()] }
 };
 
 function render() {
   const { title, content, tab = current } = VIEWS[current];
   const scroll = view.scrollTop;
   document.getElementById('title').textContent = typeof title === 'function' ? title() : title;
-  document.getElementById('backup-button').hidden = current === 'backup';
+  document.getElementById('settings-button').hidden = current === 'settings';
   const broken = Store.broken() !== null && el('div', { className: 'card warning' },
     el('p', { textContent: 'Die gespeicherten Daten sind nicht lesbar. Sie werden nicht überschrieben. Speichere unter „Sicherung“ eine Kopie und lies dann eine ältere Sicherung ein.' }));
   view.replaceChildren(...[broken, current === 'plants' || current === 'calendar' ? reminder() : null, ...content()].filter(Boolean));
@@ -140,10 +180,10 @@ function go(name) {
 }
 
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.view); });
-document.getElementById('backup-button').onclick = () => go('backup');
+document.getElementById('settings-button').onclick = () => go('settings');
 render();
 
 if (navigator.storage && navigator.storage.persist) {
-  navigator.storage.persist().then(ok => { persistent = ok; if (current === 'backup') render(); }).catch(() => {});
+  navigator.storage.persist().then(ok => { persistent = ok; if (current === 'settings') render(); }).catch(() => {});
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

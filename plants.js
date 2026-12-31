@@ -9,9 +9,14 @@ const Plants = (() => {
     Blumen: ['Blume', 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M12 9c-3-8 3-8 0 0M15 12c8-3 8 3 0 0M12 15c3 8-3 8 0 0M9 12c-8 3-8-3 0 0'],
     Gehölze: ['Gehölz', 'M12 21v-7M12 14c-5 2-9-1-8-5 0-2 2-3 4-2 0-4 8-4 8 0 2-1 4 0 4 2 1 4-3 7-8 5'],
     Bäume: ['Baum', 'M12 22v-8M12 16a6 6 0 0 1-4-11a5 5 0 0 1 8 0a6 6 0 0 1-4 11'],
-    Sonstiges: ['Sonstiges', 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8']
+    Sonstiges: ['Sonstiges', 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8'],
+    native: ['Heimisch', 'M3 11l9-7 9 7M6 10v10h12V10M10 20v-5h4v5'],
+    S: ['Sonne', 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'],
+    H: ['Halbschatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 4v16', 'M12 4a8 8 0 0 1 0 16z'],
+    T: ['Schatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16']
   };
   const filter = { art: 'Alle', place: 'Alle' };
+  const catFilter = { art: 'Alle', sun: 'Alle', insect: 'Alle', native: 'Alle', q: '' };
   let draft = null;
   let isNew = false;
 
@@ -25,9 +30,20 @@ const Plants = (() => {
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d', ICONS[key][1]);
     svg.append(path);
+    if (ICONS[key][2]) {
+      const fill = document.createElementNS(ns, 'path');
+      fill.setAttribute('d', ICONS[key][2]);
+      fill.setAttribute('class', 'full');
+      svg.append(fill);
+    }
     return svg;
   }
-  const iconKeys = p => [p.art, p.staude && 'staude', p.insect && 'insect'].filter(k => ICONS[k]);
+  const iconKeys = p => [p.art, p.staude && 'staude', p.insect && 'insect', Catalog.nativeOf(p) && 'native', ...Catalog.sunOf(p)]
+    .filter(k => ICONS[k]);
+  const legend = items => {
+    const used = Object.keys(ICONS).filter(k => items.some(p => iconKeys(p).includes(k)));
+    return used.length ? el('div', { className: 'legend' }, ...used.map(k => el('span', {}, icon(k), ICONS[k][0]))) : null;
+  };
 
   /* Der nächste offene Termin aus dem Kalender, ab dem laufenden Monat. */
   function nextTask(plant, date = new Date()) {
@@ -62,7 +78,6 @@ const Plants = (() => {
         el('span', { className: 'tile-name', textContent: p.name }),
         el('span', { className: 'small', textContent: nextTask(p) }),
         placeName(p.placeId) && el('span', { className: 'small', textContent: placeName(p.placeId) }))));
-    const used = Object.keys(ICONS).filter(k => shown.some(p => iconKeys(p).includes(k)));
     return [
       el('div', { className: 'filters' },
         select('Art', ['Alle', ...Catalog.ARTEN].map(a => [a, a]), filter.art, v => { filter.art = v; render(); }),
@@ -70,8 +85,7 @@ const Plants = (() => {
       tiles.length
         ? el('div', { className: 'grid' }, ...tiles)
         : el('p', { className: 'muted', textContent: plants.length ? 'Für diesen Filter gibt es keine Pflanze.' : 'Noch keine Pflanzen. Füge unten deine erste hinzu.' }),
-      used.length ? el('div', { className: 'legend' }, ...used.map(k => el('span', {}, icon(k), ICONS[k][0]))) : null,
-      button('Orte verwalten', () => go('places'), 'wide outline'),
+      legend(shown),
       el('div', { className: 'sticky' }, button('Pflanze hinzufügen', () => go('catalog'), 'primary'))
     ];
   }
@@ -79,27 +93,48 @@ const Plants = (() => {
   /* ---------- Katalog ---------- */
   function catalog() {
     const list = el('div', {});
-    const search = el('input', { type: 'text', placeholder: 'Suchen', autocomplete: 'off' });
+    const search = el('input', { type: 'text', placeholder: 'Suchen', autocomplete: 'off', value: catFilter.q });
     search.setAttribute('aria-label', 'Katalog durchsuchen');
+    const added = new Set(Store.get().plants.map(p => (Catalog.match(p) || {}).name));
     const fill = () => {
+      catFilter.q = search.value;
       const q = search.value.trim().toLocaleLowerCase('de');
-      const hits = Catalog.list.filter(c => c.name.toLocaleLowerCase('de').includes(q));
-      list.replaceChildren(...hits.map(c => el('button', { type: 'button', className: 'entry', onclick: () => create(c) },
-        el('span', { textContent: c.name }), el('span', { className: 'small', textContent: c.art }))));
-      if (!hits.length) list.append(el('p', { className: 'muted', textContent: 'Nicht im Katalog. Lege sie selbst an.' }));
+      const hits = Catalog.list
+        .filter(c => c.name.toLocaleLowerCase('de').includes(q))
+        .filter(c => catFilter.art === 'Alle' || c.art === catFilter.art)
+        .filter(c => catFilter.sun === 'Alle' || c.sun.includes(catFilter.sun))
+        .filter(c => catFilter.insect === 'Alle' || c.insect)
+        .filter(c => catFilter.native === 'Alle' || c.native);
+      list.replaceChildren(...hits.map(c => el('button', { type: 'button', className: added.has(c.name) ? 'entry added' : 'entry', onclick: () => create(c) },
+        el('span', {},
+          el('span', { textContent: c.name }),
+          el('span', { className: 'icons' }, ...iconKeys(c).map(icon))),
+        added.has(c.name) ? el('span', { className: 'badge', textContent: '✓ dabei' }) : null)));
+      if (hits.length) list.append(legend(hits));
+      else list.append(el('p', { className: 'muted', textContent: 'Nichts gefunden. Ändere die Filter oder lege die Pflanze selbst an.' }));
     };
+    const choose = (label, key, options) => select(label, options, catFilter[key], v => { catFilter[key] = v; fill(); });
     search.oninput = fill;
     fill();
     return [
       button('Zurück', () => go('plants'), 'outline back'),
       el('div', { className: 'row' }, search),
-      button('Eigene Pflanze anlegen', () => create({ name: search.value.trim(), art: 'Sonstiges', staude: false, insect: '', tasks: [], spacing: null }), 'wide'),
-      list
+      el('div', { className: 'filters' },
+        choose('Art', 'art', ['Alle', ...Catalog.ARTEN].map(a => [a, a])),
+        choose('Standort', 'sun', [['Alle', 'Alle'], ...Object.entries(Catalog.SUN)])),
+      el('div', { className: 'filters' },
+        choose('Insekten', 'insect', [['Alle', 'Alle'], ['ja', 'Insektenfreundlich']]),
+        choose('Herkunft', 'native', [['Alle', 'Alle'], ['ja', 'Heimisch']])),
+      el('button', { type: 'button', className: 'wide', textContent: 'Eigene Pflanze anlegen',
+        onclick: () => create({ name: search.value.trim(), art: 'Sonstiges', staude: false, insect: '', native: false, sun: [], tasks: [], spacing: null }) }),
+      list,
+      el('p', { className: 'small', textContent: 'Standort und heimisch sind Richtwerte, nicht einzeln geprüft.' })
     ];
   }
 
   function create(template) {
     draft = JSON.parse(JSON.stringify(template));
+    if (Catalog.list.includes(template)) draft.catalog = template.name;
     draft.id = Store.newId();
     draft.placeId = filter.place === 'Alle' ? '' : filter.place;
     draft.note = '';
@@ -187,6 +222,14 @@ const Plants = (() => {
       checkbox('Staude', draft.staude, v => { draft.staude = v; changed(); }),
       checkbox('Insektenfreundlich' + (draft.insect ? ` (${sourceText(draft.insect)})` : ''), !!draft.insect,
         v => { draft.insect = v ? 'E' : ''; changed(); }),
+      checkbox('Heimisch', Catalog.nativeOf(draft), v => { draft.native = v; changed(); }),
+      el('h2', { textContent: 'Standort' }),
+      ...Object.entries(Catalog.SUN).map(([key, label]) => checkbox(label, Catalog.sunOf(draft).includes(key), v => {
+        const set = new Set(Catalog.sunOf(draft));
+        if (v) set.add(key); else set.delete(key);
+        draft.sun = Object.keys(Catalog.SUN).filter(k => set.has(k));
+        changed();
+      })),
       s ? el('p', { className: 'muted', textContent: `Abstand: ${s.row} cm zwischen den Reihen, ${s.plant} cm in der Reihe (${sourceText(s.source)})` }) : null,
       el('h2', { textContent: 'Termine (Richtwerte)' }),
       el('p', { className: 'small', textContent: 'Bei 300 m und Spätfrost: Empfindliches erst nach den Eisheiligen (Mitte Mai) raus.' }),

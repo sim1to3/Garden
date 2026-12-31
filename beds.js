@@ -10,6 +10,38 @@ const Beds = (() => {
   let selected = null; // id der geöffneten Fläche
   let moving = false;
   let draft = null;
+  let ignoreClicks = 0; // nach dem Ziehen keinen Tipp auslösen
+  const SNAP = 5;
+
+  /* Eigene kleine Zeichnungen (24 x 24) */
+  const SHAPES = {
+    root: 'M9 9h6l-3 13zM12 9V3M12 7L8 3M12 7l4-4',
+    leaf: 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8',
+    head: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 20c-4-4-4-9-1-12M12 20c4-4 5-8 3-11',
+    fruit: 'M12 7a7 7 0 1 0 0 14a7 7 0 0 0 0-14M12 7V3M8 5l4 2 4-2',
+    long: 'M6 21c-3-3 1-7 6-12s7-8 9-6s-2 5-7 10s-5 11-8 8zM17 4l3-2',
+    pod: 'M4 18C12 18 18 12 20 4C10 6 4 10 4 18zM9 14h.1M12 11h.1M15 8h.1',
+    bulb: 'M12 8c10 5 9 13 0 13S2 13 12 8zM12 8V2M12 12v9',
+    herb: 'M12 22V4M12 9L7 5M12 9l5-4M12 15l-5-4M12 15l5-4',
+    flower: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M12 9c-3-8 3-8 0 0M15 12c8-3 8 3 0 0M12 15c3 8-3 8 0 0M9 12c-8 3-8-3 0 0',
+    berry: 'M12 21C3 15 4 7 12 8c8-1 9 7 0 13zM12 8V4M8 5l4 3 4-3M9 12h.1M14 12h.1M12 16h.1'
+  };
+  /* Form | Farbe | Pflanzen */
+  const LOOKS = [
+    ['fruit', '#E58B6B', 'Tomate'], ['fruit', '#E0705A', 'Paprika'], ['fruit', '#E3A04F', 'Kürbis'],
+    ['long', '#9CCB7A', 'Gurke,Zucchini'], ['pod', '#B5D67E', 'Buschbohne,Stangenbohne,Zuckererbse'],
+    ['root', '#EBA058', 'Möhre'], ['root', '#E3D3A0', 'Pastinake,Rettich,Sellerie'], ['root', '#E58A9B', 'Radieschen,Rote Bete'],
+    ['bulb', '#D9B779', 'Zwiebel,Schalotte,Kartoffel'], ['bulb', '#D6D3C4', 'Knoblauch'], ['leaf', '#A9C9B0', 'Lauch'],
+    ['head', '#C4DD8C', 'Pflücksalat,Eissalat,Feldsalat,Kohlrabi'], ['head', '#8FBFA3', 'Grünkohl,Brokkoli'],
+    ['leaf', '#8FC98F', 'Spinat,Mangold,Fenchel'], ['herb', '#B9D9A0', 'Schnittlauch,Petersilie,Basilikum,Dill,Salbei,Zitronenmelisse,Oregano,Minze,Thymian'],
+    ['berry', '#E57A78', 'Erdbeere,Himbeere,Johannisbeere,Holunder'],
+    ['flower', '#E7C45E', 'Ringelblume,Sonnenblume'], ['flower', '#9DB7E8', 'Kornblume,Akelei,Aster,Lavendel,Krokus'],
+    ['flower', '#E3A3C4', 'Dahlie,Echinacea,Pfingstrose,Fetthenne']
+  ];
+  function lookOf(crop) {
+    const hit = LOOKS.find(l => l[2].split(',').includes(crop));
+    return hit ? { shape: hit[0], color: hit[1] } : { shape: 'leaf', color: '#C9DDA8' };
+  }
 
   const beds = () => Store.get().beds;
   const currentBed = () => beds().find(b => b.id === bedId) || beds()[0];
@@ -17,15 +49,11 @@ const Beds = (() => {
   const clamp = (v, max) => Math.max(0, Math.min(v, Math.max(0, max)));
   const catalogEntry = crop => Catalog.list.find(c => c.name === crop);
 
-  function cropOf(name, plant) {
-    if (plant && plant.catalog) return plant.catalog;
-    const hit = Catalog.list.filter(c => name === c.name || name.startsWith(c.name + ' '))[0];
-    return hit ? hit.name : name;
-  }
+  const cropOf = plant => (Catalog.match(plant) || {}).name || plant.name;
 
   function choices() {
     const fits = p => p.art !== 'Bäume' && p.art !== 'Gehölze';
-    const own = Store.get().plants.filter(fits).map(p => ({ name: p.name, crop: cropOf(p.name, p) }));
+    const own = Store.get().plants.filter(fits).map(p => ({ name: p.name, crop: cropOf(p) }));
     const catalog = Catalog.list.filter(fits).map(c => ({ name: c.name, crop: c.name }));
     return { own, catalog };
   }
@@ -84,31 +112,105 @@ const Beds = (() => {
     return c && c.spacing;
   }
 
-  function patchNode(item, fontSize, onopen) {
+  function patchNode(item, fontSize, onopen, warning) {
     const s = spacingOf(item.crop);
-    const group = svg('g', { class: 'patch', tabindex: '0', role: 'button', 'aria-label': item.name });
-    group.append(svg('rect', { x: item.x, y: item.y, width: item.w, height: item.h, rx: Math.min(4, item.w / 4) }));
+    const { shape, color } = lookOf(item.crop);
+    const group = svg('g', { class: warning ? 'patch warn' : 'patch', tabindex: '0', role: 'button', 'aria-label': warning ? `${item.name}, Fruchtfolge beachten` : item.name });
+    const rx = Math.min(4, item.w / 4);
+    group.append(svg('rect', { class: 'area', x: item.x, y: item.y, width: item.w, height: item.h, rx, fill: color, stroke: color }));
     const cols = Math.max(1, Math.floor(item.w / (s ? s.plant : 30)));
     const rows = Math.max(1, Math.floor(item.h / (s ? s.row : 30)));
     if (cols * rows <= 600) {
       const radius = Math.max(0.6, Math.min(item.w / cols, item.h / rows) * 0.4);
       for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
-        group.append(svg('circle', { cx: item.x + (c + 0.5) * item.w / cols, cy: item.y + (r + 0.5) * item.h / rows, r: radius }));
+        group.append(svg('circle', { class: 'dot-plant', stroke: color, cx: item.x + (c + 0.5) * item.w / cols, cy: item.y + (r + 0.5) * item.h / rows, r: radius }));
       }
     }
-    const label = svg('text', { x: item.x + item.w / 2, y: item.y + item.h / 2, 'font-size': fontSize });
+    /* Symbol über dem Namen; bei flachen Feldern daneben. */
+    const size = Math.min(fontSize * 1.9, item.w, item.h * 0.85);
+    const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
+    const stacked = item.h >= size + fontSize * 1.4;
+    const iconX = stacked ? cx - size / 2 : item.x + 1;
+    const iconY = stacked ? cy - (size + fontSize * 1.2) / 2 : cy - size / 2;
+    group.append(svg('circle', { class: 'icon-back', cx: iconX + size / 2, cy: iconY + size / 2, r: size / 2 }));
+    group.append(svg('svg', { x: iconX + size * 0.12, y: iconY + size * 0.12, width: size * 0.76, height: size * 0.76, viewBox: '0 0 24 24' },
+      svg('path', { class: 'glyph', d: SHAPES[shape], stroke: color })));
+    const label = svg('text', { x: cx, y: stacked ? iconY + size + fontSize * 0.7 : cy, 'font-size': fontSize });
     label.textContent = item.name;
     group.append(label);
-    group.onclick = e => { if (!moving) { e.stopPropagation(); onopen(); } };
+    if (warning) {
+      const r = Math.min(fontSize * 0.8, item.h / 2, item.w / 2);
+      const mark = svg('text', { class: 'mark', x: item.x + item.w - r, y: item.y + r, 'font-size': r * 1.4 });
+      mark.textContent = '!';
+      group.append(svg('circle', { class: 'mark-back', cx: item.x + item.w - r, cy: item.y + r, r }), mark);
+    }
+    group.onclick = e => {
+      if (moving) return;
+      e.stopPropagation();
+      if (Date.now() > ignoreClicks) onopen();
+    };
     group.onkeydown = e => { if (e.key === 'Enter') onopen(); };
     return group;
+  }
+
+  const pointIn = (root, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
+
+  /* Ziehen: mit dem Finger kurz halten, dann ziehen (so bleibt Scrollen möglich). Mit der Maus sofort. */
+  function makeDraggable(root, group, bed, item) {
+    group.onpointerdown = down => {
+      if (moving || !down.isPrimary || down.button > 0) return;
+      const start = pointIn(root, down);
+      let active = false;
+      let delta = null;
+      const activate = () => { active = true; root.dragging = true; group.classList.add('lifted'); root.append(group); };
+      const timer = down.pointerType === 'mouse' ? null : setTimeout(activate, 250);
+      const move = e => {
+        if (e.pointerId !== down.pointerId) return;
+        const far = Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) > 8;
+        if (!active) {
+          if (!far) return;
+          if (timer) { end(); return; } // Wischen: die Seite scrollt
+          activate();
+        }
+        const now = pointIn(root, e);
+        const { W, H } = sizeOf(bed);
+        const snap = v => Math.round(v / SNAP) * SNAP;
+        delta = {
+          x: clamp(snap(item.x + now.x - start.x), W - item.w) - item.x,
+          y: clamp(snap(item.y + now.y - start.y), H - item.h) - item.y
+        };
+        root.querySelectorAll('line').forEach(l => l.remove());
+        group.setAttribute('transform', `translate(${delta.x} ${delta.y})`);
+      };
+      const end = e => {
+        if (e && e.pointerId !== down.pointerId) return;
+        clearTimeout(timer);
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', end);
+        removeEventListener('pointercancel', end);
+        if (!active) return;
+        root.dragging = false;
+        ignoreClicks = Date.now() + 400;
+        if (delta && (!e || e.type !== 'pointercancel')) {
+          updateBed(b => {
+            const x = b.items.find(i => i.id === item.id);
+            Object.assign(x, freeSpot(b, x, item.x + delta.x + x.w / 2, item.y + delta.y + x.h / 2));
+          });
+        }
+        setTimeout(render, 0);
+      };
+      addEventListener('pointermove', move);
+      addEventListener('pointerup', end);
+      addEventListener('pointercancel', end);
+    };
   }
 
   /* Nächste freie Stelle, damit Flächen nicht übereinander liegen.
      Ist nirgends Platz, bleibt die angetippte Stelle. */
   function freeSpot(bed, item, x, y) {
     const { W, H } = sizeOf(bed);
-    const wanted = { x: clamp(Math.round(x - item.w / 2), W - item.w), y: clamp(Math.round(y - item.h / 2), H - item.h) };
+    const snap = v => Math.round(v / SNAP) * SNAP;
+    const wanted = { x: clamp(snap(x - item.w / 2), W - item.w), y: clamp(snap(y - item.h / 2), H - item.h) };
     const others = bed.items.filter(o => o.year === item.year && o.id !== item.id);
     const steps = (max, around) => [around, 0, Math.max(0, max),
       ...others.flatMap(o => max === W - item.w ? [o.x - item.w, o.x + o.w] : [o.y - item.h, o.y + o.h])]
@@ -153,12 +255,22 @@ const Beds = (() => {
     const fontSize = Math.max(W, 60) / 24;
     const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'bed', role: 'group', 'aria-label': `Draufsicht ${bed.name}` });
     root.append(svg('rect', { x: 0, y: 0, width: W, height: H, class: 'soil' }));
-    items.forEach(item => root.append(patchNode(item, fontSize, () => { selected = item.id; go('patch'); })));
-    pairs(items).forEach(({ a, b, kind }) => root.append(svg('line', {
-      x1: a.x + a.w / 2, y1: a.y + a.h / 2 + fontSize, x2: b.x + b.w / 2, y2: b.y + b.h / 2 - fontSize, class: kind
-    })));
+    for (let x = 10; x < W; x += 10) root.append(svg('line', { class: x % 50 ? 'grid-line' : 'grid-line strong', x1: x, y1: 0, x2: x, y2: H }));
+    for (let y = 10; y < H; y += 10) root.append(svg('line', { class: y % 50 ? 'grid-line' : 'grid-line strong', x1: 0, y1: y, x2: W, y2: y }));
+    items.forEach(item => {
+      const node = patchNode(item, fontSize, () => { selected = item.id; go('patch'); }, !!rotation(bed, item));
+      makeDraggable(root, node, bed, item);
+      root.append(node);
+    });
+    pairs(items).forEach(({ a, b, kind }) => {
+      const ax = a.x + a.w / 2, ay = a.y + a.h / 2, dx = b.x + b.w / 2 - ax, dy = b.y + b.h / 2 - ay;
+      root.append(svg('line', { x1: ax + dx * 0.3, y1: ay + dy * 0.3, x2: ax + dx * 0.7, y2: ay + dy * 0.7, class: kind }));
+    });
+    root.addEventListener('touchmove', e => { if (root.dragging) e.preventDefault(); }, { passive: false });
+    root.addEventListener('contextmenu', e => e.preventDefault());
     root.onclick = e => {
-      const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
+      if (Date.now() < ignoreClicks) return;
+      const point = pointIn(root, e);
       place(bed, point.x, point.y);
     };
     return root;
@@ -206,8 +318,9 @@ const Beds = (() => {
         button('Neues Beet', () => editBed(), 'wide outline')),
       yearRow(),
       el('label', {}, 'Pflanze zum Setzen', picker),
-      el('p', { className: 'small', textContent: moving ? 'Tippe auf die neue Stelle.' : `Tippe ins Beet, um zu setzen. Tippe auf eine Fläche für Details. ${H} × ${W} cm.` }),
+      el('p', { className: 'small', textContent: moving ? 'Tippe auf die neue Stelle.' : `Tippe ins Beet, um zu setzen. Tippe auf ein Feld für Details. Zum Ziehen kurz halten. ${H} × ${W} cm, Raster 10 cm.` }),
       drawing(bed, items),
+      warnings.length ? el('p', { className: 'bad-text', textContent: '! = Fruchtfolge beachten (siehe unten)' }) : null,
       el('h2', { textContent: 'Nachbarn' }),
       ...(relations.length
         ? relations.map(r => el('p', { className: r.kind === 'schlecht' ? 'bad-text' : '', textContent:
@@ -256,6 +369,19 @@ const Beds = (() => {
       warning ? el('p', { className: 'bad-text', textContent: warning }) : null,
       stepper('Breite', 'w', W),
       stepper('Länge', 'h', H),
+      button('Duplizieren', () => {
+        const copy = Object.assign({}, item, { id: Store.newId() });
+        const id = bed.id;
+        const trial = Object.assign({}, copy, freeSpot(bed, copy, item.x + item.w / 2, item.y + item.h * 1.5));
+        const fits = !bed.items.some(o => o.year === trial.year && overlaps(trial, o));
+        if (!fits) { alert('Im Beet ist kein freier Platz in dieser Größe.'); return; }
+        if (!updateBed(b => { b.items.push(trial); })) return;
+        go('beds');
+        showUndo(`${copy.name} dupliziert`, () => Store.update(d => {
+          const b = d.beds.find(b => b.id === id);
+          b.items = b.items.filter(i => i.id !== copy.id);
+        }));
+      }, 'wide'),
       button('Verschieben', () => { moving = true; go('beds'); }, 'wide'),
       button('Entfernen', () => {
         const copy = Object.assign({}, item);
