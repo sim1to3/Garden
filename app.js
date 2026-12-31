@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 1';
+const APP_VERSION = 'Etappe 2';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
@@ -50,7 +50,7 @@ function placesSection() {
   };
   input.onkeydown = e => { if (e.key === 'Enter') add(); };
 
-  return [el('h2', { textContent: 'Meine Orte' }), ...rows,
+  return [button('Zurück', () => go('plants'), 'outline back'), ...rows,
     el('div', { className: 'row' }, input, button('Hinzufügen', add))];
 }
 
@@ -104,23 +104,26 @@ function backupView() {
 }
 
 const VIEWS = {
-  plants: { title: 'Pflanzen', content: () => [
-    el('p', { className: 'muted', textContent: 'Der Pflanzenkatalog kommt in Etappe 2. Deine Orte kannst du schon anlegen.' }),
-    ...placesSection()] },
+  plants: { title: 'Pflanzen', content: Plants.overview },
+  catalog: { title: 'Katalog', tab: 'plants', content: Plants.catalog },
+  form: { title: 'Pflanze', tab: 'plants', content: Plants.form },
+  places: { title: 'Meine Orte', tab: 'plants', content: placesSection },
   calendar: { title: 'Kalender', content: () => [el('p', { className: 'muted', textContent: 'Der Kalender kommt in Etappe 3.' })] },
   beds: { title: 'Beete', content: () => [el('p', { className: 'muted', textContent: 'Der Beetplan kommt in Etappe 4.' })] },
   backup: { title: 'Sicherung', content: backupView }
 };
 
 function render() {
-  const { title, content } = VIEWS[current];
+  const { title, content, tab = current } = VIEWS[current];
+  const scroll = view.scrollTop;
   document.getElementById('title').textContent = title;
   document.getElementById('backup-button').hidden = current === 'backup';
   const broken = Store.broken() !== null && el('div', { className: 'card warning' },
     el('p', { textContent: 'Die gespeicherten Daten sind nicht lesbar. Sie werden nicht überschrieben. Speichere unter „Sicherung“ eine Kopie und lies dann eine ältere Sicherung ein.' }));
-  view.replaceChildren(...[broken, current === 'backup' ? null : reminder(), ...content()].filter(Boolean));
+  view.replaceChildren(...[broken, current === 'plants' || current === 'calendar' ? reminder() : null, ...content()].filter(Boolean));
+  view.scrollTop = scroll;
   document.querySelectorAll('nav button').forEach(b => {
-    if (b.dataset.view === current) b.setAttribute('aria-current', 'page');
+    if (b.dataset.view === tab) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
   });
 }

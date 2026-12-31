@@ -58,3 +58,39 @@ nav button[aria-current="page"] { background: var(--active); color: var(--text);
 }
 #toast button { background: none; color: var(--bg); font-weight: 700; }
 input[type="file"] { display: none; }
+label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+label input[type="text"] { flex: none; }
+select, textarea {
+  width: 100%; border: 0; border-radius: 24px; background: var(--card);
+  color: var(--text); font: inherit; font-size: 17px;
+}
+select { height: 48px; padding: 0 16px; -webkit-appearance: none; appearance: none; }
+label:has(select) { position: relative; }
+label:has(select)::after {
+  content: ""; position: absolute; right: 18px; bottom: 21px; width: 8px; height: 8px;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none;
+}
+textarea { padding: 14px 18px; resize: vertical; }
+.card select, .card textarea { background: var(--active); }
+.card label { margin-bottom: 8px; }
+label.check { flex-direction: row; align-items: center; gap: 12px; min-height: 48px; margin: 0; font-size: 16px; color: var(--text); }
+input[type="checkbox"] { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+.filters { display: flex; gap: 12px; }
+.filters > label { flex: 1; min-width: 0; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+button.tile {
+  display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 16px;
+  min-height: 156px; padding: 18px; text-align: left; overflow-wrap: anywhere;
+}
+.tile span span { display: block; }
+.tile-name { font-size: 20px; font-weight: 600; line-height: 1.25; margin-bottom: 4px; }
+.small { font-size: 13px; color: var(--muted); }
+.icons { display: flex; gap: 8px; }
+.icon { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 16px; font-size: 13px; color: var(--muted); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend .icon { width: 16px; height: 16px; }
+button.entry { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 56px; margin-top: 8px; text-align: left; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+button.back { margin-bottom: 12px; }
+.sticky { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 12px 20px 20px; background: var(--bg); }

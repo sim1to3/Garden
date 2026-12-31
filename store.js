@@ -23,6 +23,8 @@ const Store = (() => {
       Number.isInteger(d.version) && d.version >= 1 && d.version <= VERSION &&
       ['places', 'plants', 'todos', 'beds'].every(k => Array.isArray(d[k])) &&
       d.places.every(p => p && typeof p.id === 'string' && typeof p.name === 'string') &&
+      d.plants.every(p => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.tasks) &&
+        p.tasks.every(t => t && Number.isInteger(t.from) && t.from >= 1 && t.from <= 12 && Number.isInteger(t.to) && t.to >= 1 && t.to <= 12)) &&
       !!d.meta && typeof d.meta === 'object';
   }
 
