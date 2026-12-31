@@ -94,3 +94,23 @@ button.entry { display: flex; justify-content: space-between; align-items: cente
 .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 button.back { margin-bottom: 12px; }
 .sticky { position: sticky; bottom: -20px; margin: 12px -20px -20px; padding: 12px 20px 20px; background: var(--bg); }
+.year-row { margin-bottom: 8px; }
+.year-row button.outline { padding: 0 16px; min-width: 48px; }
+.strip { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px 12px; padding: 4px 20px; scrollbar-width: none; }
+.strip button { flex: none; min-width: 60px; min-height: 56px; padding: 0 12px; color: var(--muted); }
+.strip button.selected { background: var(--accent); color: var(--bg); font-weight: 600; }
+.todo { display: flex; align-items: center; margin-bottom: 8px; border-radius: 24px; background: var(--card); }
+.todo button { background: none; }
+button.check-button { flex: none; width: 60px; min-height: 72px; padding: 0; }
+.circle { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin: auto; border: 2px solid var(--accent); border-radius: 50%; }
+.todo.done .circle { background: var(--accent); color: var(--bg); }
+button.todo-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 72px; padding: 8px 16px 8px 4px; text-align: left; }
+.todo-title { font-size: 17px; }
+.todo.done .todo-title { text-decoration: line-through; color: var(--muted); }
+button.month-card { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-height: 172px; padding: 14px; text-align: left; border: 2px solid transparent; }
+button.month-card.current { border-color: var(--accent); }
+.mini { display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; }
+.dot { flex: none; width: 7px; height: 7px; border: 1.5px solid var(--accent); border-radius: 50%; }
+.mini.done { color: var(--muted); text-decoration: line-through; }
+.mini.done .dot { background: var(--accent); }
+.month-sum { margin-top: auto; padding-top: 6px; font-size: 13px; font-weight: 600; }

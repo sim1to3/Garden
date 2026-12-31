@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 2';
+const APP_VERSION = 'Etappe 3';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
@@ -108,7 +108,10 @@ const VIEWS = {
   catalog: { title: 'Katalog', tab: 'plants', content: Plants.catalog },
   form: { title: 'Pflanze', tab: 'plants', content: Plants.form },
   places: { title: 'Meine Orte', tab: 'plants', content: placesSection },
-  calendar: { title: 'Kalender', content: () => [el('p', { className: 'muted', textContent: 'Der Kalender kommt in Etappe 3.' })] },
+  calendar: { title: Calendar.title, content: Calendar.monthView },
+  year: { title: Calendar.yearTitle, tab: 'calendar', content: Calendar.yearView },
+  todo: { title: () => 'To-do', tab: 'calendar', content: Calendar.todoForm },
+  suggestion: { title: () => 'Vorschlag', tab: 'calendar', content: Calendar.suggestionForm },
   beds: { title: 'Beete', content: () => [el('p', { className: 'muted', textContent: 'Der Beetplan kommt in Etappe 4.' })] },
   backup: { title: 'Sicherung', content: backupView }
 };
@@ -116,7 +119,7 @@ const VIEWS = {
 function render() {
   const { title, content, tab = current } = VIEWS[current];
   const scroll = view.scrollTop;
-  document.getElementById('title').textContent = title;
+  document.getElementById('title').textContent = typeof title === 'function' ? title() : title;
   document.getElementById('backup-button').hidden = current === 'backup';
   const broken = Store.broken() !== null && el('div', { className: 'card warning' },
     el('p', { textContent: 'Die gespeicherten Daten sind nicht lesbar. Sie werden nicht überschrieben. Speichere unter „Sicherung“ eine Kopie und lies dann eine ältere Sicherung ein.' }));

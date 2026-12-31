@@ -29,17 +29,15 @@ const Plants = (() => {
   }
   const iconKeys = p => [p.art, p.staude && 'staude', p.insect && 'insect'].filter(k => ICONS[k]);
 
-  /* Der nächste Termin ab dem laufenden Monat. */
-  function nextTask(plant, month = new Date().getMonth() + 1) {
-    let best = null;
-    for (const t of plant.tasks) {
-      const running = t.from <= t.to ? month >= t.from && month <= t.to : month >= t.from || month <= t.to;
-      const wait = running ? 0 : (t.from - month + 12) % 12;
-      if (!best || wait < best.wait) best = { wait, task: t };
+  /* Der nächste offene Termin aus dem Kalender, ab dem laufenden Monat. */
+  function nextTask(plant, date = new Date()) {
+    for (let i = 0; i < 12; i++) {
+      const m = (date.getMonth() + i) % 12 + 1;
+      const y = date.getFullYear() + Math.floor((date.getMonth() + i) / 12);
+      const t = plant.tasks.find(t => !t.hidden && Calendar.inRange(t, m) && !(t.done && t.done[Calendar.season(t, y, m)]));
+      if (t) return `${MONTHS[m - 1]}: ${Catalog.KINDS[t.kind]}`;
     }
-    if (!best) return 'Keine Termine';
-    const when = best.wait === 0 ? MONTHS[month - 1] : MONTHS[best.task.from - 1];
-    return `${when}: ${Catalog.KINDS[best.task.kind]}`;
+    return 'Keine Termine';
   }
 
   function select(label, options, value, onchange) {
@@ -147,6 +145,8 @@ const Plants = (() => {
       el('div', { className: 'filters' },
         select('Von', months, String(task.from), v => set('from', Number(v))),
         select('Bis', months, String(task.to), v => set('to', Number(v)))),
+      task.hidden ? el('div', { className: 'between' }, el('span', { className: 'small', textContent: 'Im Kalender ausgeblendet' }),
+        button('Wieder anzeigen', () => { task.hidden = false; changed(); render(); })) : null,
       el('div', { className: 'between' }, source,
         button('Entfernen', () => {
           draft.tasks.splice(index, 1);
@@ -205,5 +205,5 @@ const Plants = (() => {
     ];
   }
 
-  return { overview, catalog, form };
+  return { overview, catalog, form, select, sourceText, MONTHS };
 })();

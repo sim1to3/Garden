@@ -25,6 +25,8 @@ const Store = (() => {
       d.places.every(p => p && typeof p.id === 'string' && typeof p.name === 'string') &&
       d.plants.every(p => p && typeof p.id === 'string' && typeof p.name === 'string' && Array.isArray(p.tasks) &&
         p.tasks.every(t => t && Number.isInteger(t.from) && t.from >= 1 && t.from <= 12 && Number.isInteger(t.to) && t.to >= 1 && t.to <= 12)) &&
+      d.todos.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && Number.isInteger(t.month) &&
+        Number.isInteger(t.year) && !!t.done && typeof t.done === 'object') &&
       !!d.meta && typeof d.meta === 'object';
   }
 
