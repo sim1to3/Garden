@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garten">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1F2B21">
+<title>Gartenjahr</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1 id="title">Pflanzen</h1>
+  <button id="backup-button" class="outline" type="button">Sicherung</button>
+</header>
+<main id="view"></main>
+<div id="toast" role="status" hidden>
+  <span id="toast-text"></span>
+  <button id="toast-undo" type="button">Rückgängig</button>
+</div>
+<nav aria-label="Hauptmenü">
+  <button type="button" data-view="plants">Pflanzen</button>
+  <button type="button" data-view="calendar">Kalender</button>
+  <button type="button" data-view="beds">Beete</button>
+</nav>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script src="store.js"></script>
+<script src="backup.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
