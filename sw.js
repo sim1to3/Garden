@@ -1,7 +1,7 @@
 'use strict';
 /* Offline-Kopie der App. Rührt deine Daten nicht an.
    Bei neuen Dateien: Liste ergänzen und Nummer erhöhen. */
-const CACHE = 'gartenjahr-v5';
+const CACHE = 'gartenjahr-v6';
 const FILES = ['./', 'index.html', 'style.css', 'store.js', 'backup.js', 'catalog.js', 'plants.js', 'calendar.js', 'beddata.js', 'beds.js', 'app.js', 'manifest.webmanifest', 'icon.png'];
 
 self.addEventListener('install', event => {

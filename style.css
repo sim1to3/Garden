@@ -145,3 +145,18 @@ button.entry.added { border: 1px solid var(--accent); }
 button.handle { flex: none; width: 48px; height: 52px; padding: 0; font-size: 22px; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
 .row.dragging { opacity: .7; }
 .row.dragging input { outline: 2px solid var(--accent); }
+.grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.tile { min-height: 112px; gap: 8px; padding: 12px 10px; border-radius: 20px; }
+.tile-name { font-size: 15px; hyphens: auto; }
+.tile .small { font-size: 11px; line-height: 1.35; }
+.tile .icons { gap: 4px; }
+.tile .icon { width: 16px; height: 16px; }
+.legend { margin: 0 0 12px; }
+.switch { display: flex; gap: 4px; margin-bottom: 12px; padding: 4px; border-radius: 28px; background: var(--card); }
+.switch button { flex: 1; min-height: 44px; background: none; color: var(--muted); }
+.switch button.selected { background: var(--active); color: var(--text); font-weight: 600; }
+button.line { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 64px; margin-bottom: 8px; padding: 8px 18px; text-align: left; }
+.line span span { display: block; }
+.line .tile-name { font-size: 17px; margin: 0; }
+.line .icons { flex: none; max-width: 45%; justify-content: flex-end; }
+.line .icons .icon { width: 18px; height: 18px; }

@@ -179,7 +179,7 @@ const Beds = (() => {
           x: clamp(snap(item.x + now.x - start.x), W - item.w) - item.x,
           y: clamp(snap(item.y + now.y - start.y), H - item.h) - item.y
         };
-        root.querySelectorAll('line').forEach(l => l.remove());
+        root.querySelectorAll('line.gut, line.schlecht').forEach(l => l.remove());
         group.setAttribute('transform', `translate(${delta.x} ${delta.y})`);
       };
       const end = e => {

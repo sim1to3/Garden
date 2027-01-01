@@ -16,6 +16,14 @@ const Plants = (() => {
     T: ['Schatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16']
   };
   const filter = { art: 'Alle', place: 'Alle' };
+  /* Kacheln oder Liste: reine Anzeige-Vorliebe, keine Gartendaten. */
+  let asList = false;
+  try { asList = localStorage.getItem('gartenjahr.ansicht') === 'liste'; } catch (e) { /* Standard: Kacheln */ }
+  const setView = list => {
+    asList = list;
+    try { localStorage.setItem('gartenjahr.ansicht', list ? 'liste' : 'kacheln'); } catch (e) { /* gilt dann bis zum Schließen */ }
+    render();
+  };
   const catFilter = { art: 'Alle', sun: 'Alle', insect: 'Alle', native: 'Alle', q: '' };
   let draft = null;
   let isNew = false;
@@ -72,20 +80,25 @@ const Plants = (() => {
       .filter(p => filter.place === 'Alle' || p.placeId === filter.place)
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
     const placeName = id => (places.find(p => p.id === id) || {}).name;
-    const tiles = shown.map(p => el('button', { type: 'button', className: 'tile', onclick: () => edit(p) },
+    const tiles = shown.map(p => el('button', { type: 'button', className: asList ? 'line' : 'tile', onclick: () => edit(p) },
       el('span', { className: 'icons' }, ...iconKeys(p).map(icon)),
       el('span', {},
         el('span', { className: 'tile-name', textContent: p.name }),
         el('span', { className: 'small', textContent: nextTask(p) }),
         placeName(p.placeId) && el('span', { className: 'small', textContent: placeName(p.placeId) }))));
     return [
+      legend(shown),
       el('div', { className: 'filters' },
         select('Art', ['Alle', ...Catalog.ARTEN].map(a => [a, a]), filter.art, v => { filter.art = v; render(); }),
         select('Ort', [['Alle', 'Alle'], ...places.map(p => [p.id, p.name])], filter.place, v => { filter.place = v; render(); })),
+      el('div', { className: 'switch', role: 'group' }, ...[['Kacheln', false], ['Liste', true]].map(([text, value]) => {
+        const b = button(text, () => setView(value), asList === value ? 'selected' : '');
+        b.setAttribute('aria-pressed', String(asList === value));
+        return b;
+      })),
       tiles.length
-        ? el('div', { className: 'grid' }, ...tiles)
+        ? el('div', { className: asList ? 'lines' : 'grid' }, ...tiles)
         : el('p', { className: 'muted', textContent: plants.length ? 'Für diesen Filter gibt es keine Pflanze.' : 'Noch keine Pflanzen. Füge unten deine erste hinzu.' }),
-      legend(shown),
       el('div', { className: 'sticky' }, button('Pflanze hinzufügen', () => go('catalog'), 'primary'))
     ];
   }
@@ -110,7 +123,7 @@ const Plants = (() => {
           el('span', { textContent: c.name }),
           el('span', { className: 'icons' }, ...iconKeys(c).map(icon))),
         added.has(c.name) ? el('span', { className: 'badge', textContent: '✓ dabei' }) : null)));
-      if (hits.length) list.append(legend(hits));
+      if (hits.length) list.prepend(legend(hits));
       else list.append(el('p', { className: 'muted', textContent: 'Nichts gefunden. Ändere die Filter oder lege die Pflanze selbst an.' }));
     };
     const choose = (label, key, options) => select(label, options, catFilter[key], v => { catFilter[key] = v; fill(); });
