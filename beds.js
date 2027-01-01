@@ -312,6 +312,7 @@ const Beds = (() => {
     const warnings = items.map(i => rotation(bed, i)).filter(Boolean);
     const { W, H } = sizeOf(bed);
     return [
+      button('Übersicht', () => go('beds'), 'outline back'),
       Plants.select('Beet', beds().map(b => [b.id, b.name]), bed.id, v => { bedId = v; moving = false; render(); }),
       el('div', { className: 'filters' },
         button('Beet bearbeiten', () => editBed(bed), 'wide outline'),
@@ -360,7 +361,7 @@ const Beds = (() => {
     const need = BedData.needOf(item.crop);
     const family = BedData.familyOf(item.crop);
     return [
-      button('Zurück', () => go('beds'), 'outline back'),
+      button('Zurück', () => go('bedplan'), 'outline back'),
       el('h2', { textContent: item.name }),
       el('p', { textContent: s
         ? `Abstand: ${s.row} cm zwischen den Reihen, ${s.plant} cm in der Reihe (${Plants.sourceText(s.source)}). Platz für etwa ${count}.`
@@ -376,18 +377,18 @@ const Beds = (() => {
         const fits = !bed.items.some(o => o.year === trial.year && overlaps(trial, o));
         if (!fits) { alert('Im Beet ist kein freier Platz in dieser Größe.'); return; }
         if (!updateBed(b => { b.items.push(trial); })) return;
-        go('beds');
+        go('bedplan');
         showUndo(`${copy.name} dupliziert`, () => Store.update(d => {
           const b = d.beds.find(b => b.id === id);
           b.items = b.items.filter(i => i.id !== copy.id);
         }));
       }, 'wide'),
-      button('Verschieben', () => { moving = true; go('beds'); }, 'wide'),
+      button('Verschieben', () => { moving = true; go('bedplan'); }, 'wide'),
       button('Entfernen', () => {
         const copy = Object.assign({}, item);
         const id = bed.id;
         if (!updateBed(b => { b.items = b.items.filter(i => i.id !== copy.id); })) return;
-        go('beds');
+        go('bedplan');
         showUndo(`${copy.name} entfernt`, () => Store.update(d => { d.beds.find(b => b.id === id).items.push(copy); }));
       }, 'wide outline'),
       el('h2', { textContent: 'Nachkultur' }),
@@ -427,7 +428,7 @@ const Beds = (() => {
       const bed = { id: Store.newId(), name: draft.name, length: draft.length, width: draft.width, items: [] };
       if (!Store.update(d => { d.beds.push(bed); })) return;
       bedId = bed.id;
-      go('beds');
+      go('bedplan');
     };
     const remove = () => {
       const bed = beds().find(b => b.id === draft.id);
@@ -436,16 +437,109 @@ const Beds = (() => {
       showUndo(`„${bed.name}“ gelöscht`, () => Store.update(d => { d.beds.push(bed); }));
     };
     return [
-      button(isNew ? 'Abbrechen' : 'Zurück', () => go('beds'), 'outline back'),
+      button(isNew ? 'Abbrechen' : 'Zurück', () => go(isNew ? 'beds' : 'bedplan'), 'outline back'),
       field('Name', 'name'),
       field('Länge in cm', 'length', true),
       field('Breite in cm', 'width', true),
       isNew ? null : button('Beet löschen', remove, 'wide outline'),
       el('div', { className: 'sticky' }, isNew
         ? button('Beet speichern', save, 'primary')
-        : button('Fertig', () => go('beds'), 'primary'))
+        : button('Fertig', () => go('bedplan'), 'primary'))
     ];
   }
 
-  return { plan, patch, bedForm };
+  /* ---------- Übersicht mit Gartenplan ---------- */
+  /* Das Planbild liegt nur in den Daten auf dem Gerät, nie im App-Code. */
+  function readImage(file) {
+    return new Promise((resolve, reject) => {
+      const fail = () => reject(new Error('Das Bild konnte nicht gelesen werden.'));
+      const reader = new FileReader();
+      reader.onerror = fail;
+      reader.onload = () => {
+        const image = new Image();
+        image.onerror = fail;
+        image.onload = () => {
+          const scale = Math.min(1, 1700 / Math.max(image.width, image.height));
+          const canvas = el('canvas', { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+          canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const open = id => { bedId = id; moving = false; go('bedplan'); };
+  const spotOf = (bed, index) => bed.spot || { x: 0.5, y: 0.2 + (index % 8) * 0.08 };
+
+  function marker(map, bed, index) {
+    const spot = spotOf(bed, index);
+    const node = button(bed.name, null, 'marker');
+    const show = p => { node.style.left = `${p.x * 100}%`; node.style.top = `${p.y * 100}%`; };
+    show(spot);
+    let dragged = false;
+    node.onpointerdown = down => {
+      if (!down.isPrimary || down.button > 0) return;
+      dragged = false;
+      let next = null;
+      node.setPointerCapture(down.pointerId);
+      node.onpointermove = e => {
+        if (!dragged && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 8) return;
+        dragged = true;
+        const box = map.getBoundingClientRect();
+        const limit = v => Math.max(0.03, Math.min(0.97, v));
+        next = {
+          x: limit(spot.x + (e.clientX - down.clientX) / box.width),
+          y: limit(spot.y + (e.clientY - down.clientY) / box.height)
+        };
+        show(next);
+      };
+      node.onpointerup = node.onpointercancel = e => {
+        node.onpointermove = node.onpointerup = node.onpointercancel = null;
+        if (next && e.type === 'pointerup') Store.update(d => { d.beds.find(b => b.id === bed.id).spot = next; });
+        if (next) setTimeout(render, 0);
+      };
+    };
+    node.onclick = () => { if (!dragged) open(bed.id); dragged = false; };
+    return node;
+  }
+
+  function overview() {
+    const plan = Store.get().plan;
+    const picker = el('input', { type: 'file', accept: 'image/*' });
+    picker.onchange = async () => {
+      const file = picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      try {
+        const image = await readImage(file);
+        if (Store.update(d => { d.plan = image; })) render();
+      } catch (e) {
+        alert(e.message);
+      }
+    };
+    let map = null;
+    if (plan) {
+      map = el('div', { className: 'map' }, el('img', { src: plan, alt: 'Gartenplan', draggable: false }));
+      map.append(...beds().map((bed, i) => marker(map, bed, i)));
+    }
+    return [
+      map,
+      map && beds().length ? el('p', { className: 'small', textContent: 'Tippe auf ein Beet, um hineinzuschauen. Zum Verschieben ziehen.' }) : null,
+      ...beds().map(bed => el('button', { type: 'button', className: 'entry', onclick: () => open(bed.id) },
+        el('span', { textContent: bed.name }), el('span', { className: 'small', textContent: `${bed.length} × ${bed.width} cm` }))),
+      beds().length ? null : el('p', { className: 'muted', textContent: 'Noch kein Beet angelegt.' }),
+      button('Neues Beet', () => editBed(), 'wide'),
+      button(plan ? 'Plan ersetzen' : 'Gartenplan laden', () => picker.click(), 'wide outline'),
+      plan ? button('Plan entfernen', () => {
+        if (!Store.update(d => { delete d.plan; })) return;
+        render();
+        showUndo('Plan entfernt', () => Store.update(d => { d.plan = plan; }));
+      }, 'wide outline') : null,
+      picker
+    ];
+  }
+
+  return { overview, plan, patch, bedForm };
 })();

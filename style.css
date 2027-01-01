@@ -160,3 +160,6 @@ button.line { display: flex; flex-direction: row-reverse; justify-content: space
 .line .tile-name { font-size: 17px; margin: 0; }
 .line .icons { flex: none; max-width: 45%; justify-content: flex-end; }
 .line .icons .icon { width: 18px; height: 18px; }
+.map { position: relative; margin-bottom: 8px; border-radius: 20px; overflow: hidden; }
+.map img { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; pointer-events: none; }
+.map button.marker { position: absolute; transform: translate(-50%, -50%); min-height: 44px; max-width: 60%; padding: 0 14px; border: 2px solid var(--accent); background: var(--bg); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

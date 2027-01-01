@@ -30,6 +30,7 @@ const Store = (() => {
       d.beds.every(b => b && typeof b.id === 'string' && typeof b.name === 'string' && b.length > 0 && b.width > 0 &&
         Array.isArray(b.items) && b.items.every(i => i && typeof i.name === 'string' && typeof i.crop === 'string' &&
           [i.x, i.y, i.w, i.h, i.year].every(Number.isFinite))) &&
+      (d.plan === undefined || (typeof d.plan === 'string' && d.plan.startsWith('data:image/'))) &&
       !!d.meta && typeof d.meta === 'object';
   }
 
