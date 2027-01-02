@@ -14,12 +14,14 @@ const Plants = (() => {
     H: ['Halbschatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 4v16', 'M12 4a8 8 0 0 1 0 16z'],
     T: ['Schatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16']
   };
+  ICONS.poison = ['Giftig', 'M12 4L2.5 20h19zM12 10v4.5M12 17.5v.01'];
   /* Reihenfolge der Bilder in pflanzen.webp (8 x 8 Felder). Feld 0 ist ein Blatt für eigene Pflanzen. */
-  const PICTURES = ('Blatt|Tomate|Paprika|Gurke|Zucchini|Kürbis|Buschbohne|Stangenbohne|Zuckererbse|Möhre|Pastinake|Radieschen|Rettich|Kartoffel|Pflücksalat|Eissalat|Spinat|Mangold|Grünkohl|Brokkoli|Fenchel|Schalotte|Zwiebel|Rote Bete|Kohlrabi|Schnittlauch|Petersilie|Basilikum|Dill|Salbei|Zitronenmelisse|Oregano|Minze|Thymian|Dahlie|Ringelblume|Kornblume|Sonnenblume|Lavendel|Echinacea|Aster|Pfingstrose|Akelei|Fetthenne|Frauenmantel|Krokus|Zierapfel|Apfel|Kirsche|Walnuss|Himbeere|Johannisbeere|Erdbeere|Hecke (Laubgehölz)|Holunder|Feldsalat|Lauch|Knoblauch|Sellerie').split('|');
+  const PICTURES = ('Blatt|Tomate|Paprika|Gurke|Zucchini|Kürbis|Buschbohne|Stangenbohne|Zuckererbse|Möhre|Pastinake|Radieschen|Rettich|Kartoffel|Pflücksalat|Eissalat|Spinat|Mangold|Grünkohl|Brokkoli|Fenchel|Schalotte|Zwiebel|Rote Bete|Kohlrabi|Schnittlauch|Petersilie|Basilikum|Dill|Salbei|Zitronenmelisse|Oregano|Minze|Thymian|Dahlie|Ringelblume|Kornblume|Sonnenblume|Lavendel|Echinacea|Aster|Pfingstrose|Akelei|Fetthenne|Frauenmantel|Krokus|Zierapfel|Apfel|Kirsche|Walnuss|Himbeere|Johannisbeere|Erdbeere|Hecke (Laubgehölz)|Holunder|Feldsalat|Lauch|Knoblauch|Sellerie|Tulpe|Narzisse (Osterglocke)|Gladiole|Schwertlilie|Schmucklilie|Schneeglöckchen|Winterling|Rose|Zaubernuss|Schmetterlingsflieder|Flieder|Forsythie|Kirschlorbeer|Portugiesischer Lorbeer|Thuja|Oleander|Kiwi|Heidelbeere|Olivenbaum').split('|');
+  const pictureIndex = plant => Math.max(0, PICTURES.indexOf((Catalog.match(plant) || {}).name));
   function picture(plant) {
-    const i = Math.max(0, PICTURES.indexOf((Catalog.match(plant) || {}).name));
+    const i = pictureIndex(plant);
     const node = el('span', { className: 'pic' });
-    node.style.backgroundPosition = `${(i % 8) * 100 / 7}% ${Math.floor(i / 8) * 100 / 7}%`;
+    node.style.backgroundPosition = `${(i % 8) * 100 / 7}% ${Math.floor(i / 8) * 100 / 9}%`;
     return node;
   }
   const VIEW_ICONS = {
@@ -58,7 +60,7 @@ const Plants = (() => {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('class', 'icon');
+    svg.setAttribute('class', key === 'poison' ? 'icon poison' : 'icon');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', ICONS[key][0]);
     const path = document.createElementNS(ns, 'path');
@@ -72,7 +74,7 @@ const Plants = (() => {
     }
     return svg;
   }
-  const iconKeys = p => [p.art, p.staude && 'staude', p.insect && 'insect', Catalog.nativeOf(p) && 'native', ...Catalog.sunOf(p)]
+  const iconKeys = p => [Catalog.poisonOf(p) && 'poison', p.art, p.staude && 'staude', p.insect && 'insect', Catalog.nativeOf(p) && 'native', ...Catalog.sunOf(p)]
     .filter(k => ICONS[k]);
   const legend = items => {
     const used = Object.keys(ICONS).filter(k => items.some(p => iconKeys(p).includes(k)));
@@ -232,6 +234,15 @@ const Plants = (() => {
         })));
   }
 
+  function poisonNote(plant) {
+    const poison = Catalog.poisonOf(plant);
+    if (!poison) return null;
+    return el('div', { className: 'card warning' },
+      el('p', { textContent: `Giftig. ${poison[1]}`.trim() }),
+      el('p', { textContent: 'Giftnotruf Mainz: 06131 19240. Bei Bewusstlosigkeit: 112.' }),
+      el('p', { className: 'small', textContent: (poison[0] === 'G' ? 'Quelle: GIZ Bonn oder BfR.' : 'Nicht geprüft.') + ' Ohne Warnzeichen heißt eine Pflanze nicht sicher ungiftig.' }));
+  }
+
   function form() {
     if (!draft) return overview();
     const name = el('input', { type: 'text', value: draft.name, maxLength: 60 });
@@ -257,6 +268,7 @@ const Plants = (() => {
     return [
       button(isNew ? 'Abbrechen' : 'Zurück', () => go(isNew ? 'catalog' : 'plants'), 'outline back'),
       el('label', {}, 'Name', name),
+      poisonNote(draft),
       select('Art', Catalog.ARTEN.map(a => [a, a]), draft.art, v => { draft.art = v; changed(); }),
       select('Ort', [['', 'Kein Ort'], ...Store.get().places.map(p => [p.id, p.name])],
         Store.get().places.some(p => p.id === draft.placeId) ? draft.placeId : '', v => { draft.placeId = v; changed(); }),
@@ -289,5 +301,5 @@ const Plants = (() => {
     ];
   }
 
-  return { overview, catalog, form, select, sourceText, MONTHS };
+  return { overview, catalog, form, select, sourceText, pictureIndex, MONTHS };
 })();

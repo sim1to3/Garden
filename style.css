@@ -185,7 +185,7 @@ button.view-button { flex: none; width: 40px; min-height: 44px; padding: 0; bord
 button.view-button .icon { width: 20px; height: 20px; stroke: var(--muted); }
 button.view-button.selected { background: var(--active); }
 button.view-button.selected .icon { stroke: var(--text); }
-.pic { display: block; flex: none; width: 76px; height: 76px; background-color: #F6F2E8; background-image: url("pflanzen.webp"); background-size: 800% 800%; }
+.pic { display: block; flex: none; width: 76px; height: 76px; background-color: #F6F2E8; background-image: url("pflanzen.webp"); background-size: 800% 1000%; }
 button.tile, button.line { background: #F6F2E8; color: #2B322A; }
 button.tile .small, button.line .small { color: #55604F; }
 button.tile .icon, button.line .icon { stroke: #4F6B40; }
@@ -205,3 +205,24 @@ button.line .icons { max-width: 30%; }
 .number { flex: none; width: 22px; height: 22px; border: 1px solid var(--accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
 .stage button.marker { width: 18px; height: 18px; padding: 0; border-radius: 9px; font-size: 11px; line-height: 16px; }
 .stage button.marker::after { inset: -12px; }
+
+/* Etappe 11 */
+.icon.poison, button.tile .icon.poison, button.line .icon.poison { stroke: #B3451F; }
+.entry .icon.poison, .legend .icon.poison { stroke: #F0A480; }
+.bed-head { display: flex; align-items: center; gap: 2px; margin-bottom: 8px; }
+.bed-head label { flex: 1; min-width: 0; margin: 0; }
+.bed-head select { height: 44px; }
+.bed-head label:has(select)::after { bottom: 20px; }
+button.icon-button { flex: none; width: 44px; min-height: 44px; padding: 0; background: none; display: flex; align-items: center; justify-content: center; }
+button.icon-button .icon { width: 22px; height: 22px; }
+.bed-tools { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bed-tools .year-row { flex: none; margin: 0; gap: 2px; }
+.bed-tools .year-row button.outline { min-width: 36px; min-height: 44px; padding: 0; border: 0; font-size: 20px; }
+.bed-tools label { flex: 1; min-width: 0; margin: 0; }
+.bed-tools select { height: 44px; padding: 0 30px 0 14px; text-overflow: ellipsis; }
+.bed-tools label:has(select)::after { bottom: 20px; right: 13px; }
+.bed-head ~ .strip { margin-bottom: 8px; }
+.bed-head ~ .strip button { min-height: 40px; min-width: 52px; }
+.map.bed-map { background: none; border-radius: 0; margin-bottom: 8px; }
+.bed-map .bed { height: 100%; }
+.bed .paper { fill: #F6F2E8; }

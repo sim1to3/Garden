@@ -68,7 +68,26 @@ Holunder|2|i|E:8-9:- S:2:-|
 Feldsalat|0||A:8-9:- E:10-12:-|15x5:-
 Lauch|0||P:5-6:- E:9-11:-|30x15:-
 Knoblauch|0||P:10:- E:7:-|25x10:-
-Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
+Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-
+Tulpe|1|s|P:10-11:- S:5:-|
+Narzisse (Osterglocke)|1|s|P:9-10:-|
+Gladiole|1||P:4-5:- L:10:-|
+Schwertlilie|1|s|P:8-9:-|
+Schmucklilie|1|s|P:5:- L:10:-|
+Schneeglöckchen|1|sj|P:9-10:-|
+Winterling|1|sj|P:9-10:-|
+Rose|1||S:3:- W:11:-|
+Zaubernuss|2|||
+Schmetterlingsflieder|2|j|S:3:-|
+Flieder|2||S:6:-|
+Forsythie|2||S:4-5:-|
+Kirschlorbeer|2||S:6-7:-|
+Portugiesischer Lorbeer|2||S:6-7:-|
+Thuja|2||S:6-8:-|
+Oleander|2||S:3:- L:10-11:-|
+Kiwi|2||S:2:- E:10:-|
+Heidelbeere|2|j|S:2-3:- E:7-8:-|
+Olivenbaum|3||S:3:- L:11:-|`;
 
   const list = ROWS.trim().split('\n').map(row => {
     const [name, art, flags, tasks, space] = row.split('|');
@@ -78,7 +97,7 @@ Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
       art: ARTEN[Number(art)],
       staude: flags.includes('s'),
       insect: flags.includes('i') ? 'N' : flags.includes('j') ? '-' : '',
-      tasks: tasks.split(' ').map(t => {
+      tasks: tasks.split(' ').filter(Boolean).map(t => {
         const [kind, months, source] = t.split(/:(?=[^:]*(?::|$))/);
         const [from, to] = months.split('-').map(Number);
         return { kind, from, to: to || from, source };
@@ -91,9 +110,20 @@ Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
      Heimisch = die Art kommt in Deutschland auch wild vor; Zuchtsorten können abweichen. */
   const HALF = ('Möhre,Radieschen,Rettich,Pflücksalat,Eissalat,Spinat,Mangold,Feldsalat,Rote Bete,Kohlrabi,Brokkoli,Grünkohl,' +
     'Pastinake,Lauch,Sellerie,Zuckererbse,Schnittlauch,Petersilie,Zitronenmelisse,Minze,Ringelblume,Akelei,Frauenmantel,' +
+    'Narzisse (Osterglocke),Schneeglöckchen,Winterling,Zaubernuss,Forsythie,Kirschlorbeer,Portugiesischer Lorbeer,Thuja,Heidelbeere,' +
     'Krokus,Johannisbeere,Himbeere,Holunder,Pfingstrose,Hecke (Laubgehölz)').split(',');
   const NATIVE = 'Akelei,Feldsalat,Himbeere,Holunder,Johannisbeere,Kirsche,Kornblume,Möhre,Oregano,Pastinake,Schnittlauch'.split(',');
+  /* Giftig: "G" = bei GIZ Bonn oder BfR genannt, "-" = nicht geprüft. Ohne Zeichen heißt nicht sicher ungiftig. */
+  const POISON = {
+    'Oleander': ['G', 'Blätter, Blüten und Rinde.'], 'Kirschlorbeer': ['G', 'Blätter und Samen.'], 'Thuja': ['G', ''],
+    'Narzisse (Osterglocke)': ['G', ''], 'Tulpe': ['G', ''], 'Schneeglöckchen': ['G', 'Gering giftig.'],
+    'Krokus': ['G', 'Gering giftig.'], 'Forsythie': ['G', 'Gering giftig.'], 'Kartoffel': ['G', 'Grüne Teile.'],
+    'Buschbohne': ['G', 'Roh giftig, gekocht essbar.'], 'Stangenbohne': ['G', 'Roh giftig, gekocht essbar.'],
+    'Holunder': ['G', 'Roh giftig.'], 'Winterling': ['-', ''], 'Schwertlilie': ['-', ''], 'Schmucklilie': ['-', ''],
+    'Gladiole': ['-', ''], 'Akelei': ['-', ''], 'Portugiesischer Lorbeer': ['-', '']
+  };
   list.forEach(c => {
+    c.poison = POISON[c.name] || null;
     c.sun = HALF.includes(c.name) ? ['S', 'H'] : ['S'];
     c.native = NATIVE.includes(c.name);
   });
@@ -101,9 +131,10 @@ Sellerie|0||V:3:- P:5:- E:9-10:-|40x40:-`;
   /* Katalogeintrag zu einer eigenen Pflanze, auch wenn sie z. B. "Tomate Roma" heißt. */
   const match = plant => list.find(c => c.name === plant.catalog) ||
     list.find(c => plant.name === c.name || plant.name.startsWith(c.name + ' '));
+  const poisonOf = p => (match(p) || {}).poison || null;
   const sunOf = p => p.sun || (match(p) || {}).sun || [];
   const nativeOf = p => p.native !== undefined ? p.native : !!(match(p) || {}).native;
   const SUN = { S: 'Sonne', H: 'Halbschatten', T: 'Schatten' };
 
-  return { ARTEN, KINDS, SOURCES, SUN, list, match, sunOf, nativeOf };
+  return { ARTEN, KINDS, SOURCES, SUN, list, match, sunOf, nativeOf, poisonOf };
 })();

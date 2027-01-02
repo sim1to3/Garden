@@ -15,35 +15,29 @@ const Beds = (() => {
   let ignoreClicks = 0; // nach dem Ziehen keinen Tipp auslösen
   const SNAP = 5;
 
-  /* Eigene kleine Zeichnungen (24 x 24) */
-  const SHAPES = {
-    root: 'M9 9h6l-3 13zM12 9V3M12 7L8 3M12 7l4-4',
-    leaf: 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8',
-    head: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 20c-4-4-4-9-1-12M12 20c4-4 5-8 3-11',
-    fruit: 'M12 7a7 7 0 1 0 0 14a7 7 0 0 0 0-14M12 7V3M8 5l4 2 4-2',
-    long: 'M6 21c-3-3 1-7 6-12s7-8 9-6s-2 5-7 10s-5 11-8 8zM17 4l3-2',
-    pod: 'M4 18C12 18 18 12 20 4C10 6 4 10 4 18zM9 14h.1M12 11h.1M15 8h.1',
-    bulb: 'M12 8c10 5 9 13 0 13S2 13 12 8zM12 8V2M12 12v9',
-    herb: 'M12 22V4M12 9L7 5M12 9l5-4M12 15l-5-4M12 15l5-4',
-    flower: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M12 9c-3-8 3-8 0 0M15 12c8-3 8 3 0 0M12 15c3 8-3 8 0 0M9 12c-8 3-8-3 0 0',
-    berry: 'M12 21C3 15 4 7 12 8c8-1 9 7 0 13zM12 8V4M8 5l4 3 4-3M9 12h.1M14 12h.1M12 16h.1'
-  };
-  /* Form | Farbe | Pflanzen */
-  const LOOKS = [
-    ['fruit', '#E58B6B', 'Tomate'], ['fruit', '#E0705A', 'Paprika'], ['fruit', '#E3A04F', 'Kürbis'],
-    ['long', '#9CCB7A', 'Gurke,Zucchini'], ['pod', '#B5D67E', 'Buschbohne,Stangenbohne,Zuckererbse'],
-    ['root', '#EBA058', 'Möhre'], ['root', '#E3D3A0', 'Pastinake,Rettich,Sellerie'], ['root', '#E58A9B', 'Radieschen,Rote Bete'],
-    ['bulb', '#D9B779', 'Zwiebel,Schalotte,Kartoffel'], ['bulb', '#D6D3C4', 'Knoblauch'], ['leaf', '#A9C9B0', 'Lauch'],
-    ['head', '#C4DD8C', 'Pflücksalat,Eissalat,Feldsalat,Kohlrabi'], ['head', '#8FBFA3', 'Grünkohl,Brokkoli'],
-    ['leaf', '#8FC98F', 'Spinat,Mangold,Fenchel'], ['herb', '#B9D9A0', 'Schnittlauch,Petersilie,Basilikum,Dill,Salbei,Zitronenmelisse,Oregano,Minze,Thymian'],
-    ['berry', '#E57A78', 'Erdbeere,Himbeere,Johannisbeere,Holunder'],
-    ['flower', '#E7C45E', 'Ringelblume,Sonnenblume'], ['flower', '#9DB7E8', 'Kornblume,Akelei,Aster,Lavendel,Krokus'],
-    ['flower', '#E3A3C4', 'Dahlie,Echinacea,Pfingstrose,Fetthenne']
+  /* Feldfarbe je Pflanze */
+  const COLORS = [
+    ['#E58B6B', 'Tomate'],
+    ['#E0705A', 'Paprika'],
+    ['#E3A04F', 'Kürbis'],
+    ['#9CCB7A', 'Gurke,Zucchini'],
+    ['#B5D67E', 'Buschbohne,Stangenbohne,Zuckererbse'],
+    ['#EBA058', 'Möhre'],
+    ['#E3D3A0', 'Pastinake,Rettich,Sellerie'],
+    ['#E58A9B', 'Radieschen,Rote Bete'],
+    ['#D9B779', 'Zwiebel,Schalotte,Kartoffel'],
+    ['#D6D3C4', 'Knoblauch'],
+    ['#A9C9B0', 'Lauch'],
+    ['#C4DD8C', 'Pflücksalat,Eissalat,Feldsalat,Kohlrabi'],
+    ['#8FBFA3', 'Grünkohl,Brokkoli'],
+    ['#8FC98F', 'Spinat,Mangold,Fenchel'],
+    ['#B9D9A0', 'Schnittlauch,Petersilie,Basilikum,Dill,Salbei,Zitronenmelisse,Oregano,Minze,Thymian'],
+    ['#E57A78', 'Erdbeere,Himbeere,Johannisbeere,Holunder'],
+    ['#E7C45E', 'Ringelblume,Sonnenblume'],
+    ['#9DB7E8', 'Kornblume,Akelei,Aster,Lavendel,Krokus'],
+    ['#E3A3C4', 'Dahlie,Echinacea,Pfingstrose,Fetthenne']
   ];
-  function lookOf(crop) {
-    const hit = LOOKS.find(l => l[2].split(',').includes(crop));
-    return hit ? { shape: hit[0], color: hit[1] } : { shape: 'leaf', color: '#C9DDA8' };
-  }
+  const colorOf = crop => (COLORS.find(c => c[1].split(',').includes(crop)) || ['#C9DDA8'])[0];
 
   const beds = () => Store.get().beds;
   const currentBed = () => beds().find(b => b.id === bedId) || beds()[0];
@@ -78,7 +72,7 @@ const Beds = (() => {
   /* Zeitraum einer Pflanzung. Ältere Einträge ohne Angabe bekommen den Richtwert aus dem Katalog. */
   function defaultSpan(crop) {
     const c = catalogEntry(crop);
-    if (!c || c.staude) return { from: 1, to: 12 };
+    if (!c || c.staude || c.art === 'Gehölze' || c.art === 'Bäume') return { from: 1, to: 12 };
     const task = kind => c.tasks.find(t => t.kind === kind);
     const start = task('P') || task('A');
     const end = task('E') || task('L');
@@ -148,7 +142,7 @@ const Beds = (() => {
 
   function patchNode(item, fontSize, onopen, warning, after) {
     const s = spacingOf(item.crop);
-    const { shape, color } = lookOf(item.crop);
+    const color = colorOf(item.crop);
     const group = svg('g', { class: warning ? 'patch warn' : 'patch', tabindex: '0', role: 'button', 'aria-label': [item.name, warning && 'Fruchtfolge beachten', after && `danach ${after}`].filter(Boolean).join(', ') });
     const rx = Math.min(4, item.w / 4);
     group.append(svg('rect', { class: 'area', x: item.x, y: item.y, width: item.w, height: item.h, rx, fill: color, stroke: color }));
@@ -160,18 +154,25 @@ const Beds = (() => {
         group.append(svg('circle', { class: 'dot-plant', stroke: color, cx: item.x + (c + 0.5) * item.w / cols, cy: item.y + (r + 0.5) * item.h / rows, r: radius }));
       }
     }
-    /* Symbol über dem Namen; bei flachen Feldern daneben. */
-    const size = Math.min(fontSize * 1.9, item.w, item.h * 0.85);
+    /* Bild über dem Namen; bei flachen Feldern nur das Bild. */
     const cx = item.x + item.w / 2, cy = item.y + item.h / 2;
-    const stacked = item.h >= size + fontSize * 1.4;
-    const iconX = stacked ? cx - size / 2 : item.x + 1;
-    const iconY = stacked ? cy - (size + fontSize * 1.2) / 2 : cy - size / 2;
-    group.append(svg('circle', { class: 'icon-back', cx: iconX + size / 2, cy: iconY + size / 2, r: size / 2 }));
-    group.append(svg('svg', { x: iconX + size * 0.12, y: iconY + size * 0.12, width: size * 0.76, height: size * 0.76, viewBox: '0 0 24 24' },
-      svg('path', { class: 'glyph', d: SHAPES[shape], stroke: color })));
-    const label = svg('text', { x: cx, y: stacked ? iconY + size + fontSize * 0.7 : cy, 'font-size': fontSize });
-    label.textContent = item.name;
-    group.append(label);
+    const named = item.name.length * fontSize * 0.52 <= item.w;
+    const size = Math.max(4, Math.min(fontSize * 3.4, item.w * 0.95, item.h * 0.95));
+    const stacked = named && item.h >= size + fontSize * 1.3;
+    const beside = named && !stacked && item.w >= size + item.name.length * fontSize * 0.56;
+    const total = item.name.length * fontSize * 0.52 + size;
+    const iconX = beside ? cx - total / 2 : cx - size / 2;
+    const iconY = stacked ? cy - (size + fontSize * 1.1) / 2 : cy - size / 2;
+    const index = Plants.pictureIndex({ name: item.crop, catalog: item.crop });
+    group.append(svg('rect', { class: 'paper', x: iconX, y: iconY, width: size, height: size, rx: size / 10 }));
+    group.append(svg('svg', { x: iconX + size * 0.05, y: iconY + size * 0.05, width: size * 0.9, height: size * 0.9,
+      viewBox: `${(index % 8) * 192} ${Math.floor(index / 8) * 192} 192 192` },
+      svg('image', { href: 'pflanzen.webp', width: 1536, height: 1920 })));
+    if (stacked || beside) {
+      const label = svg('text', { x: beside ? iconX + size + (total - size) / 2 : cx, y: stacked ? iconY + size + fontSize * 0.65 : cy, 'font-size': fontSize });
+      label.textContent = item.name;
+      group.append(label);
+    }
     if (warning) {
       const r = Math.min(fontSize * 0.8, item.h / 2, item.w / 2);
       const mark = svg('text', { class: 'mark', x: item.x + item.w - r, y: item.y + r, 'font-size': r * 1.4 });
@@ -193,7 +194,10 @@ const Beds = (() => {
     return group;
   }
 
-  const pointIn = (root, e) => new DOMPoint(e.clientX, e.clientY).matrixTransform(root.getScreenCTM().inverse());
+  const pointIn = (root, e) => {
+    const box = root.getBoundingClientRect(), view = root.viewBox.baseVal;
+    return { x: (e.clientX - box.left) / box.width * view.width, y: (e.clientY - box.top) / box.height * view.height };
+  };
 
   /* Ziehen: mit dem Finger kurz halten, dann ziehen (so bleibt Scrollen möglich). Mit der Maus sofort. */
   function makeDraggable(root, group, bed, item) {
@@ -265,6 +269,25 @@ const Beds = (() => {
     return free[0] ? { x: free[0].x, y: free[0].y } : wanted;
   }
 
+  /* Was ins Beet kommt, steht auch unter "Meine Pflanzen" (falls es dort noch fehlt). */
+  function addToPlants(d, crop, bedName) {
+    d.meta.bedPlants = true;
+    const c = catalogEntry(crop);
+    if (!c || d.plants.some(p => (Catalog.match(p) || {}).name === crop)) return null;
+    const spot = d.places.find(p => p.name === bedName);
+    const plant = Object.assign(JSON.parse(JSON.stringify(c)), { catalog: c.name, id: Store.newId(), placeId: spot ? spot.id : '', note: '' });
+    d.plants.push(plant);
+    return plant.id;
+  }
+
+  /* Einmalig nach dem Update: bereits gesetzte Beet-Pflanzen nachtragen. Fügt nur hinzu. */
+  function syncPlants() {
+    if (Store.get().meta.bedPlants || !beds().some(b => b.items.length)) return;
+    Store.update(d => {
+      d.beds.forEach(b => b.items.forEach(i => addToPlants(d, i.crop, b.name)));
+    });
+  }
+
   function place(bed, x, y) {
     const { W, H } = sizeOf(bed);
     if (moving) {
@@ -296,12 +319,13 @@ const Beds = (() => {
       Object.assign(item, { from, to });
       b.items.push(Object.assign(item, freeSpot(b, item, x, y)));
     });
+    Store.update(d => { addToPlants(d, choice.crop, bed.name); });
     render();
   }
 
   function drawing(bed, items) {
     const { W, H } = sizeOf(bed);
-    const fontSize = Math.max(W, 60) / 24;
+    const fontSize = Math.max(W, 60) / 14;
     const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, class: 'bed', role: 'group', 'aria-label': `Draufsicht ${bed.name}` });
     root.append(svg('rect', { x: 0, y: 0, width: W, height: H, class: 'soil' }));
     for (let x = 10; x < W; x += 10) root.append(svg('line', { class: x % 50 ? 'grid-line' : 'grid-line strong', x1: x, y1: 0, x2: x, y2: H }));
@@ -327,6 +351,114 @@ const Beds = (() => {
     return root;
   }
 
+  /* Zoom und Ausschnitt (bleiben beim Neuzeichnen erhalten). */
+  const planZoom = { s: 1, x: 0, y: 0 };
+  const bedZoom = { s: 1, x: 0, y: 0, id: null };
+  const MAX = 5;
+
+  /* Passt den Inhalt ganz in den Ausschnitt; mit zwei Fingern oder +/− zoomen. */
+  function zoomable(content, zoom, className, ratioOf, heightOf) {
+    const stage = el('div', { className: 'stage' }, content);
+    const map = el('div', { className }, stage);
+    const apply = () => {
+      zoom.s = Math.max(1, Math.min(MAX, zoom.s));
+      const slack = (size, frame) => {
+        const over = size * zoom.s - frame;
+        return over > 0 ? over / 2 : 0;
+      };
+      const mx = slack(stage.offsetWidth, map.clientWidth), my = slack(stage.offsetHeight, map.clientHeight);
+      zoom.x = Math.max(-mx, Math.min(mx, zoom.x));
+      zoom.y = Math.max(-my, Math.min(my, zoom.y));
+      stage.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
+      stage.querySelectorAll('.marker').forEach(m => { m.style.transform = `translate(-50%, -50%) scale(${1 / zoom.s})`; });
+    };
+    /* Faktor um einen Punkt (gemessen ab Mitte des Ausschnitts) */
+    const zoomAt = (factor, px, py) => {
+      const next = Math.max(1, Math.min(MAX, zoom.s * factor));
+      zoom.x = px - (px - zoom.x) * next / zoom.s;
+      zoom.y = py - (py - zoom.y) * next / zoom.s;
+      zoom.s = next;
+      apply();
+    };
+    const fit = () => {
+      const ratio = ratioOf();
+      map.style.height = `${heightOf(map, ratio)}px`;
+      const width = Math.min(map.clientWidth, map.clientHeight * ratio);
+      stage.style.width = `${width}px`;
+      stage.style.height = `${width / ratio}px`;
+      apply();
+    };
+
+    const centred = touch => {
+      const box = map.getBoundingClientRect();
+      return { x: touch.clientX - box.left - box.width / 2, y: touch.clientY - box.top - box.height / 2 };
+    };
+    let last = null;
+    const read = touches => {
+      const a = centred(touches[0]);
+      if (touches.length < 2) return { n: 1, x: a.x, y: a.y };
+      const b = centred(touches[1]);
+      return { n: 2, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
+    let gesture = false;
+    const restart = e => {
+      if (e.touches.length > 1) gesture = true;
+      if (!e.touches.length) {
+        if (gesture) ignoreClicks = Date.now() + 400; // nach Zoomen oder Schieben nichts setzen
+        gesture = false;
+      }
+      const onMarker = e.touches.length === 1 && e.target.closest('.marker');
+      last = e.touches.length && !onMarker ? read(e.touches) : null;
+    };
+    map.addEventListener('touchstart', restart, { passive: true });
+    map.addEventListener('touchend', restart);
+    map.addEventListener('touchcancel', restart);
+    /* Ein Finger scrollt die Seite, solange nicht hineingezoomt ist. */
+    map.addEventListener('touchmove', e => {
+      if (content.dragging || !last || (e.touches.length < 2 && zoom.s === 1)) return;
+      e.preventDefault();
+      gesture = true;
+      const now = read(e.touches);
+      if (now.n === last.n) {
+        zoom.x += now.x - last.x;
+        zoom.y += now.y - last.y;
+        if (now.n === 2 && last.d) zoomAt(now.d / last.d, now.x, now.y);
+        else apply();
+      }
+      last = now;
+    }, { passive: false });
+
+    const control = (text, label, action) => {
+      const b = button(text, action);
+      b.setAttribute('aria-label', label);
+      return b;
+    };
+    map.append(el('div', { className: 'zoom' },
+      control('+', 'Vergrößern', () => zoomAt(1.6, 0, 0)),
+      control('−', 'Verkleinern', () => zoomAt(1 / 1.6, 0, 0))));
+    return { map, stage, fit };
+  }
+
+  function planView(plan) {
+    const image = el('img', { src: plan, alt: 'Gartenplan', draggable: false });
+    const parts = zoomable(image, planZoom, 'map', () => image.naturalWidth / image.naturalHeight,
+      (map, ratio) => Math.max(260, Math.min(view.clientHeight - 56, map.clientWidth / ratio)));
+    image.onload = parts.fit;
+    return parts;
+  }
+
+  function bedView(bed, items) {
+    if (bedZoom.id !== bed.id) Object.assign(bedZoom, { s: 1, x: 0, y: 0, id: bed.id });
+    const { W, H } = sizeOf(bed);
+    const parts = zoomable(drawing(bed, items), bedZoom, 'map bed-map', () => W / H,
+      (map, ratio) => {
+        const above = map.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop;
+        return Math.max(240, Math.min(view.clientHeight - above - 8, map.clientWidth / ratio));
+      });
+    requestAnimationFrame(parts.fit);
+    return parts.map;
+  }
+
   function editBed(bed) {
     draft = bed
       ? { id: bed.id, name: bed.name, length: bed.length, width: bed.width }
@@ -334,12 +466,19 @@ const Beds = (() => {
     go('bed');
   }
 
+  function iconButton(label, d, onclick, className = '') {
+    const b = button('', onclick, `icon-button ${className}`.trim());
+    b.setAttribute('aria-label', label);
+    b.append(svg('svg', { viewBox: '0 0 24 24', class: 'icon' }, svg('path', { d })));
+    return b;
+  }
+
   function yearRow() {
     const previous = button('‹', () => { year--; moving = false; render(); }, 'outline');
     previous.setAttribute('aria-label', 'Voriges Jahr');
     const next = button('›', () => { year++; moving = false; render(); }, 'outline');
     next.setAttribute('aria-label', 'Nächstes Jahr');
-    return el('div', { className: 'between year-row' }, previous, el('strong', { textContent: `Jahr ${year}` }), next);
+    return el('div', { className: 'between year-row' }, previous, el('strong', { textContent: String(year) }), next);
   }
 
   function plan() {
@@ -374,17 +513,22 @@ const Beds = (() => {
     });
     const sequences = items.filter(i => !isFollower(bed, i) && followersOf(bed, i).length)
       .map(i => [i, ...followersOf(bed, i)].map(o => `${o.name} (${spanText(o)})`).join(', dann '));
+    const bedSelect = Plants.select('', beds().map(b => [b.id, b.name]), bed.id, v => { bedId = v; moving = false; render(); });
+    bedSelect.querySelector('select').setAttribute('aria-label', 'Beet');
+    const pickLabel = el('label', {}, picker);
+    picker.setAttribute('aria-label', 'Pflanze zum Setzen');
+    picker.firstChild.textContent = 'Pflanze zum Setzen wählen';
     return [
-      button('Übersicht', () => go('beds'), 'outline back'),
-      Plants.select('Beet', beds().map(b => [b.id, b.name]), bed.id, v => { bedId = v; moving = false; render(); }),
-      el('div', { className: 'filters' },
-        button('Beet bearbeiten', () => editBed(bed), 'wide outline'),
-        button('Neues Beet', () => editBed(), 'wide outline')),
-      yearRow(),
-      el('label', {}, 'Pflanze zum Setzen', picker),
-      el('p', { className: 'small', textContent: moving ? 'Tippe auf die neue Stelle.' : `Tippe ins Beet, um zu setzen. Tippe auf ein Feld für Details. Zum Ziehen kurz halten. ${H} × ${W} cm, Raster 10 cm.` }),
+      el('div', { className: 'bed-head' },
+        iconButton('Zurück zur Übersicht', 'M20 12H5M11 5l-7 7 7 7', () => go('beds'), 'back'),
+        bedSelect,
+        iconButton('Beet bearbeiten', 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3', () => editBed(bed)),
+        iconButton('Neues Beet', 'M12 5v14M5 12h14', () => editBed())),
+      el('div', { className: 'bed-tools' }, yearRow(), pickLabel),
+      moving ? el('p', { className: 'small', textContent: 'Tippe auf die neue Stelle.' }) : null,
       strip,
-      drawing(bed, items),
+      bedView(bed, items),
+      el('p', { className: 'small', textContent: `Tippen setzt, kurz halten zieht. ${H} × ${W} cm, Raster 10 cm.` }),
       sequences.length && !month ? el('p', { className: 'small', textContent: '› = danach folgt noch etwas' }) : null,
       warnings.length ? el('p', { className: 'bad-text', textContent: '! = Fruchtfolge beachten (siehe unten)' }) : null,
       sequences.length ? el('h2', { textContent: 'Nacheinander' }) : null,
@@ -456,12 +600,15 @@ const Beds = (() => {
       const id = bed.id;
       /* Den Zeitraum der Vorkultur festhalten, damit die Reihenfolge bleibt. */
       if (!updateBed(b => { Object.assign(b.items.find(i => i.id === item.id), period); b.items.push(follower); })) return;
+      let added = null;
+      Store.update(d => { added = addToPlants(d, choice.crop, bed.name); });
       next = '';
       month = from;
       go('bedplan');
       showUndo(`${choice.name} ab ${Plants.MONTHS[from - 1]} gepflanzt`, () => Store.update(d => {
         const b = d.beds.find(b => b.id === id);
         b.items = b.items.filter(i => i.id !== follower.id);
+        if (added) d.plants = d.plants.filter(p => p.id !== added);
       }));
     };
     return [
@@ -584,87 +731,6 @@ const Beds = (() => {
     });
   }
 
-  /* Zoom und Ausschnitt des Plans (bleibt beim Neuzeichnen erhalten). */
-  const zoom = { s: 1, x: 0, y: 0 };
-  const MAX = 5;
-
-  function planView(plan) {
-    const image = el('img', { src: plan, alt: 'Gartenplan', draggable: false });
-    const stage = el('div', { className: 'stage' }, image);
-    const map = el('div', { className: 'map' }, stage);
-    const apply = () => {
-      zoom.s = Math.max(1, Math.min(MAX, zoom.s));
-      const slack = (size, frame) => {
-        const over = size * zoom.s - frame;
-        return over > 0 ? over / 2 : 0;
-      };
-      const mx = slack(stage.offsetWidth, map.clientWidth), my = slack(stage.offsetHeight, map.clientHeight);
-      zoom.x = Math.max(-mx, Math.min(mx, zoom.x));
-      zoom.y = Math.max(-my, Math.min(my, zoom.y));
-      stage.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
-      stage.querySelectorAll('.marker').forEach(m => { m.style.transform = `translate(-50%, -50%) scale(${1 / zoom.s})`; });
-    };
-    /* Faktor um einen Punkt (gemessen ab Mitte des Ausschnitts) */
-    const zoomAt = (factor, px, py) => {
-      const next = Math.max(1, Math.min(MAX, zoom.s * factor));
-      zoom.x = px - (px - zoom.x) * next / zoom.s;
-      zoom.y = py - (py - zoom.y) * next / zoom.s;
-      zoom.s = next;
-      apply();
-    };
-    const fit = () => {
-      const ratio = image.naturalWidth / image.naturalHeight;
-      map.style.height = `${Math.max(260, Math.min(view.clientHeight - 56, map.clientWidth / ratio))}px`;
-      const width = Math.min(map.clientWidth, map.clientHeight * ratio);
-      stage.style.width = `${width}px`;
-      stage.style.height = `${width / ratio}px`;
-      apply();
-    };
-    image.onload = fit;
-
-    const centred = touch => {
-      const box = map.getBoundingClientRect();
-      return { x: touch.clientX - box.left - box.width / 2, y: touch.clientY - box.top - box.height / 2 };
-    };
-    let last = null;
-    const read = touches => {
-      const a = centred(touches[0]);
-      if (touches.length < 2) return { n: 1, x: a.x, y: a.y };
-      const b = centred(touches[1]);
-      return { n: 2, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
-    };
-    const restart = e => {
-      const onMarker = e.touches.length === 1 && e.target.closest('.marker');
-      last = e.touches.length && !onMarker ? read(e.touches) : null;
-    };
-    map.addEventListener('touchstart', restart, { passive: true });
-    map.addEventListener('touchend', restart);
-    map.addEventListener('touchcancel', restart);
-    /* Ein Finger scrollt die Seite, solange nicht hineingezoomt ist. */
-    map.addEventListener('touchmove', e => {
-      if (!last || (e.touches.length < 2 && zoom.s === 1)) return;
-      e.preventDefault();
-      const now = read(e.touches);
-      if (now.n === last.n) {
-        zoom.x += now.x - last.x;
-        zoom.y += now.y - last.y;
-        if (now.n === 2 && last.d) zoomAt(now.d / last.d, now.x, now.y);
-        else apply();
-      }
-      last = now;
-    }, { passive: false });
-
-    const control = (text, label, action) => {
-      const b = button(text, action);
-      b.setAttribute('aria-label', label);
-      return b;
-    };
-    map.append(el('div', { className: 'zoom' },
-      control('+', 'Vergrößern', () => zoomAt(1.6, 0, 0)),
-      control('−', 'Verkleinern', () => zoomAt(1 / 1.6, 0, 0))));
-    return { map, stage };
-  }
-
   const open = id => { bedId = id; moving = false; month = 0; next = ''; go('bedplan'); };
   const spotOf = (bed, index) => bed.spot || { x: 0.5, y: 0.2 + (index % 8) * 0.08 };
 
@@ -741,5 +807,5 @@ const Beds = (() => {
     ];
   }
 
-  return { overview, plan, patch, bedForm };
+  return { overview, plan, patch, bedForm, syncPlants };
 })();

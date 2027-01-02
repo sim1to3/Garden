@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 10';
+const APP_VERSION = 'Etappe 11';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
@@ -180,6 +180,21 @@ function go(name) {
   view.scrollTop = 0;
 }
 
+/* Vom linken Rand nach rechts wischen = Zurück. */
+let swipe = null;
+view.addEventListener('touchstart', e => {
+  const t = e.touches[0];
+  swipe = e.touches.length === 1 && t.clientX < 36 && !e.target.closest('.strip') ? { x: t.clientX, y: t.clientY } : null;
+}, { passive: true });
+view.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const t = e.changedTouches[0];
+  const back = view.querySelector('.back');
+  if (back && t.clientX - swipe.x > 70 && Math.abs(t.clientY - swipe.y) < 50) back.click();
+  swipe = null;
+}, { passive: true });
+
+Beds.syncPlants();
 document.querySelectorAll('nav button').forEach(b => { b.onclick = () => go(b.dataset.view); });
 document.getElementById('settings-button').onclick = () => go('settings');
 render();
