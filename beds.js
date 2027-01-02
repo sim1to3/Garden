@@ -470,6 +470,87 @@ const Beds = (() => {
     });
   }
 
+  /* Zoom und Ausschnitt des Plans (bleibt beim Neuzeichnen erhalten). */
+  const zoom = { s: 1, x: 0, y: 0 };
+  const MAX = 5;
+
+  function planView(plan) {
+    const image = el('img', { src: plan, alt: 'Gartenplan', draggable: false });
+    const stage = el('div', { className: 'stage' }, image);
+    const map = el('div', { className: 'map' }, stage);
+    const apply = () => {
+      zoom.s = Math.max(1, Math.min(MAX, zoom.s));
+      const slack = (size, frame) => {
+        const over = size * zoom.s - frame;
+        return over > 0 ? over / 2 : 0;
+      };
+      const mx = slack(stage.offsetWidth, map.clientWidth), my = slack(stage.offsetHeight, map.clientHeight);
+      zoom.x = Math.max(-mx, Math.min(mx, zoom.x));
+      zoom.y = Math.max(-my, Math.min(my, zoom.y));
+      stage.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
+      stage.querySelectorAll('.marker').forEach(m => { m.style.transform = `translate(-50%, -50%) scale(${1 / zoom.s})`; });
+    };
+    /* Faktor um einen Punkt (gemessen ab Mitte des Ausschnitts) */
+    const zoomAt = (factor, px, py) => {
+      const next = Math.max(1, Math.min(MAX, zoom.s * factor));
+      zoom.x = px - (px - zoom.x) * next / zoom.s;
+      zoom.y = py - (py - zoom.y) * next / zoom.s;
+      zoom.s = next;
+      apply();
+    };
+    const fit = () => {
+      map.style.height = `${Math.max(260, view.clientHeight - 56)}px`;
+      const ratio = image.naturalWidth / image.naturalHeight;
+      const width = Math.min(map.clientWidth, map.clientHeight * ratio);
+      stage.style.width = `${width}px`;
+      stage.style.height = `${width / ratio}px`;
+      apply();
+    };
+    image.onload = fit;
+
+    const centred = touch => {
+      const box = map.getBoundingClientRect();
+      return { x: touch.clientX - box.left - box.width / 2, y: touch.clientY - box.top - box.height / 2 };
+    };
+    let last = null;
+    const read = touches => {
+      const a = centred(touches[0]);
+      if (touches.length < 2) return { n: 1, x: a.x, y: a.y };
+      const b = centred(touches[1]);
+      return { n: 2, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) };
+    };
+    const restart = e => {
+      const onMarker = e.touches.length === 1 && e.target.closest('.marker');
+      last = e.touches.length && !onMarker ? read(e.touches) : null;
+    };
+    map.addEventListener('touchstart', restart, { passive: true });
+    map.addEventListener('touchend', restart);
+    map.addEventListener('touchcancel', restart);
+    /* Ein Finger scrollt die Seite, solange nicht hineingezoomt ist. */
+    map.addEventListener('touchmove', e => {
+      if (!last || (e.touches.length < 2 && zoom.s === 1)) return;
+      e.preventDefault();
+      const now = read(e.touches);
+      if (now.n === last.n) {
+        zoom.x += now.x - last.x;
+        zoom.y += now.y - last.y;
+        if (now.n === 2 && last.d) zoomAt(now.d / last.d, now.x, now.y);
+        else apply();
+      }
+      last = now;
+    }, { passive: false });
+
+    const control = (text, label, action) => {
+      const b = button(text, action);
+      b.setAttribute('aria-label', label);
+      return b;
+    };
+    map.append(el('div', { className: 'zoom' },
+      control('+', 'Vergrößern', () => zoomAt(1.6, 0, 0)),
+      control('−', 'Verkleinern', () => zoomAt(1 / 1.6, 0, 0))));
+    return { map, stage };
+  }
+
   const open = id => { bedId = id; moving = false; go('bedplan'); };
   const spotOf = (bed, index) => bed.spot || { x: 0.5, y: 0.2 + (index % 8) * 0.08 };
 
@@ -521,12 +602,13 @@ const Beds = (() => {
     };
     let map = null;
     if (plan) {
-      map = el('div', { className: 'map' }, el('img', { src: plan, alt: 'Gartenplan', draggable: false }));
-      map.append(...beds().map((bed, i) => marker(map, bed, i)));
+      const parts = planView(plan);
+      map = parts.map;
+      parts.stage.append(...beds().map((bed, i) => marker(parts.stage, bed, i)));
     }
     return [
       map,
-      map && beds().length ? el('p', { className: 'small', textContent: 'Tippe auf ein Beet, um hineinzuschauen. Zum Verschieben ziehen.' }) : null,
+      map && beds().length ? el('p', { className: 'small', textContent: 'Beet antippen oder ziehen. Mit zwei Fingern zoomen.' }) : null,
       ...beds().map(bed => el('button', { type: 'button', className: 'entry', onclick: () => open(bed.id) },
         el('span', { textContent: bed.name }), el('span', { className: 'small', textContent: `${bed.length} × ${bed.width} cm` }))),
       beds().length ? null : el('p', { className: 'muted', textContent: 'Noch kein Beet angelegt.' }),
