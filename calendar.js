@@ -116,7 +116,7 @@ const Calendar = (() => {
         el('span', { className: 'month-sum', textContent: summary(list) }));
       return card;
     });
-    return [button('Zurück', () => go('calendar'), 'outline back'), areaSelect(), el('div', { className: 'grid' }, ...cards)];
+    return [button('Zurück', () => go('calendar'), 'outline back'), areaSelect(), el('div', { className: 'grid year' }, ...cards)];
   }
 
   const monthOptions = () => MONTHS.map((m, i) => [String(i + 1), m]);

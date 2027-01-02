@@ -3,18 +3,44 @@
 const Plants = (() => {
   const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
   const ICONS = {
-    insect: ['Insektenfreundlich', 'M12 7v12M12 9C9 4 3 5 4 10c1 3 5 3 8 1M12 9c3-5 9-4 8 1-1 3-5 3-8 1M10 4l2 3 2-3'],
+    insect: ['Insektenfreundlich', 'M8 14a4 5 0 1 0 8 0a4 5 0 1 0-8 0M8.5 12h7M8.5 16h7M12 9C9 9 4 8 4 5s6-2 8 4M12 9c3 0 8-1 8-4s-6-2-8 4M12 19v2'],
     staude: ['Staude', 'M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5'],
     Gemüse: ['Gemüse', 'M4 20l5-11c2-3 8 3 5 5zM13 10l3-6M14 11l6-3'],
-    Blumen: ['Blume', 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M12 9c-3-8 3-8 0 0M15 12c8-3 8 3 0 0M12 15c3 8-3 8 0 0M9 12c-8 3-8-3 0 0'],
+    Blumen: ['Blume', 'M9.10 4.20a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0M13.67 7.52a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0M11.92 12.88a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0M6.28 12.88a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0M4.53 7.52a2.9 2.9 0 1 0 5.8 0a2.9 2.9 0 1 0-5.8 0M10.5 9a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M12 17v6M12 21c3 0 4-1 5-3c-3 0-5 1-5 3'],
     Gehölze: ['Gehölz', 'M12 21v-7M12 14c-5 2-9-1-8-5 0-2 2-3 4-2 0-4 8-4 8 0 2-1 4 0 4 2 1 4-3 7-8 5'],
     Bäume: ['Baum', 'M12 22v-8M12 16a6 6 0 0 1-4-11a5 5 0 0 1 8 0a6 6 0 0 1-4 11'],
-    Sonstiges: ['Sonstiges', 'M5 19C4 10 10 4 20 4c0 10-6 16-15 15zM5 19l8-8'],
     native: ['Heimisch', 'M3 11l9-7 9 7M6 10v10h12V10M10 20v-5h4v5'],
     S: ['Sonne', 'M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2'],
     H: ['Halbschatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 4v16', 'M12 4a8 8 0 0 1 0 16z'],
     T: ['Schatten', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16', 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16']
   };
+  /* Reihenfolge der Bilder in pflanzen.webp (8 x 8 Felder). Feld 0 ist ein Blatt für eigene Pflanzen. */
+  const PICTURES = ('Blatt|Tomate|Paprika|Gurke|Zucchini|Kürbis|Buschbohne|Stangenbohne|Zuckererbse|Möhre|Pastinake|Radieschen|Rettich|Kartoffel|Pflücksalat|Eissalat|Spinat|Mangold|Grünkohl|Brokkoli|Fenchel|Schalotte|Zwiebel|Rote Bete|Kohlrabi|Schnittlauch|Petersilie|Basilikum|Dill|Salbei|Zitronenmelisse|Oregano|Minze|Thymian|Dahlie|Ringelblume|Kornblume|Sonnenblume|Lavendel|Echinacea|Aster|Pfingstrose|Akelei|Fetthenne|Frauenmantel|Krokus|Zierapfel|Apfel|Kirsche|Walnuss|Himbeere|Johannisbeere|Erdbeere|Hecke (Laubgehölz)|Holunder|Feldsalat|Lauch|Knoblauch|Sellerie').split('|');
+  function picture(plant) {
+    const i = Math.max(0, PICTURES.indexOf((Catalog.match(plant) || {}).name));
+    const node = el('span', { className: 'pic' });
+    node.style.backgroundPosition = `${(i % 8) * 100 / 7}% ${Math.floor(i / 8) * 100 / 7}%`;
+    return node;
+  }
+  const VIEW_ICONS = {
+    Kacheln: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+    Liste: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01'
+  };
+  function viewButton(label, value) {
+    const b = button('', () => setView(value), asList === value ? 'view-button selected' : 'view-button');
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'icon');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', VIEW_ICONS[label]);
+    svg.append(path);
+    b.append(svg);
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-pressed', String(asList === value));
+    return b;
+  }
+
   const filter = { art: 'Alle', place: 'Alle' };
   /* Kacheln oder Liste: reine Anzeige-Vorliebe, keine Gartendaten. */
   let asList = false;
@@ -81,21 +107,23 @@ const Plants = (() => {
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
     const placeName = id => (places.find(p => p.id === id) || {}).name;
     const tiles = shown.map(p => el('button', { type: 'button', className: asList ? 'line' : 'tile', onclick: () => edit(p) },
-      el('span', { className: 'icons' }, ...iconKeys(p).map(icon)),
-      el('span', {},
+      picture(p),
+      el('span', { className: 'text' },
         el('span', { className: 'tile-name', textContent: p.name }),
         el('span', { className: 'small', textContent: nextTask(p) }),
-        placeName(p.placeId) && el('span', { className: 'small', textContent: placeName(p.placeId) }))));
+        placeName(p.placeId) && el('span', { className: 'small', textContent: placeName(p.placeId) })),
+      el('span', { className: 'icons' }, ...iconKeys(p).map(icon))));
+    const compact = (label, options, value, onchange) => {
+      const box = select('', options.map(([v, text]) => [v, v === 'Alle' ? `${label}: Alle` : text]), value, onchange);
+      box.querySelector('select').setAttribute('aria-label', label);
+      return box;
+    };
     return [
+      el('div', { className: 'toolbar' },
+        compact('Art', ['Alle', ...Catalog.ARTEN].map(a => [a, a]), filter.art, v => { filter.art = v; render(); }),
+        compact('Ort', [['Alle', 'Alle'], ...places.map(p => [p.id, p.name])], filter.place, v => { filter.place = v; render(); }),
+        viewButton('Kacheln', false), viewButton('Liste', true)),
       legend(shown),
-      el('div', { className: 'filters' },
-        select('Art', ['Alle', ...Catalog.ARTEN].map(a => [a, a]), filter.art, v => { filter.art = v; render(); }),
-        select('Ort', [['Alle', 'Alle'], ...places.map(p => [p.id, p.name])], filter.place, v => { filter.place = v; render(); })),
-      el('div', { className: 'switch', role: 'group' }, ...[['Kacheln', false], ['Liste', true]].map(([text, value]) => {
-        const b = button(text, () => setView(value), asList === value ? 'selected' : '');
-        b.setAttribute('aria-pressed', String(asList === value));
-        return b;
-      })),
       tiles.length
         ? el('div', { className: asList ? 'lines' : 'grid' }, ...tiles)
         : el('p', { className: 'muted', textContent: plants.length ? 'Für diesen Filter gibt es keine Pflanze.' : 'Noch keine Pflanzen. Füge unten deine erste hinzu.' }),

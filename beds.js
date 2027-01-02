@@ -10,6 +10,8 @@ const Beds = (() => {
   let selected = null; // id der geöffneten Fläche
   let moving = false;
   let draft = null;
+  let month = 0;       // 0 = ganzes Jahr
+  let next = '';       // gewählte Folgekultur
   let ignoreClicks = 0; // nach dem Ziehen keinen Tipp auslösen
   const SNAP = 5;
 
@@ -73,10 +75,41 @@ const Beds = (() => {
   const near = (a, b) => Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w), a.y - (b.y + b.h), b.y - (a.y + a.h), 0) <= NEAR;
   const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
+  /* Zeitraum einer Pflanzung. Ältere Einträge ohne Angabe bekommen den Richtwert aus dem Katalog. */
+  function defaultSpan(crop) {
+    const c = catalogEntry(crop);
+    if (!c || c.staude) return { from: 1, to: 12 };
+    const task = kind => c.tasks.find(t => t.kind === kind);
+    const start = task('P') || task('A');
+    const end = task('E') || task('L');
+    let from = start ? start.from : 1;
+    const to = end ? (end.kind === 'E' ? end.to : end.from) : 12;
+    if (to < from) from = 1; // im Herbst vorher gesetzt
+    return { from, to };
+  }
+  const span = item => {
+    const d = defaultSpan(item.crop);
+    const from = item.from || d.from;
+    return { from, to: Math.max(from, item.to || d.to) };
+  };
+  const sameTime = (a, b) => span(a).from <= span(b).to && span(b).from <= span(a).to;
+  const short = m => Plants.MONTHS[m - 1].slice(0, 3);
+  const spanText = item => {
+    const s = span(item);
+    return s.from === 1 && s.to === 12 ? 'ganzes Jahr' : s.from === s.to ? short(s.from) : `${short(s.from)} bis ${short(s.to)}`;
+  };
+  const followersOf = (bed, item) => bed.items
+    .filter(o => o.year === item.year && o.id !== item.id && overlaps(o, item) && span(o).from > span(item).to)
+    .sort((a, b) => span(a).from - span(b).from);
+  const isFollower = (bed, item) => bed.items
+    .some(o => o.year === item.year && o.id !== item.id && overlaps(o, item) && span(o).to < span(item).from);
+  /* Was im gewählten Monat steht; in der Jahresansicht je Stelle die erste Pflanzung. */
+  const visible = (bed, items) => items.filter(i => month ? span(i).from <= month && month <= span(i).to : !isFollower(bed, i));
+
   function pairs(items) {
     const found = [];
     items.forEach((a, i) => items.slice(i + 1).forEach(b => {
-      const kind = a.crop !== b.crop && near(a, b) && BedData.relation(a.crop, b.crop);
+      const kind = a.crop !== b.crop && sameTime(a, b) && near(a, b) && BedData.relation(a.crop, b.crop);
       if (kind) found.push({ a, b, kind });
     }));
     return found;
@@ -89,14 +122,15 @@ const Beds = (() => {
     const earlier = bed.items
       .filter(o => o.year < item.year && o.year >= item.year - 3 && BedData.familyOf(o.crop) === family && overlaps(o, item))
       .sort((a, b) => b.year - a.year)[0];
-    return earlier ? `${item.name}: ${earlier.year} stand hier schon ${earlier.name} (${family}).` : null;
+    if (earlier) return `${item.name}: ${earlier.year} stand hier schon ${earlier.name} (${family}).`;
+    const before = bed.items.find(o => o.year === item.year && o.id !== item.id && o.crop !== item.crop &&
+      span(o).to < span(item).from && BedData.familyOf(o.crop) === family && overlaps(o, item));
+    return before ? `${item.name}: direkt davor steht hier ${before.name} (${family}).` : null;
   }
 
   function followUps(item) {
-    const own = catalogEntry(item.crop);
-    const harvest = own && own.tasks.find(t => t.kind === 'E');
-    if (!harvest) return { text: 'Kein Erntetermin bekannt.', list: [] };
-    const end = harvest.to;
+    const end = span(item).to;
+    if (end >= 12) return { text: 'Diese Pflanze bleibt bis Jahresende stehen.', list: [] };
     const list = Catalog.list.filter(c =>
       c.art === 'Gemüse' && c.name !== item.crop &&
       BedData.familyOf(c.name) !== BedData.familyOf(item.crop) &&
@@ -112,10 +146,10 @@ const Beds = (() => {
     return c && c.spacing;
   }
 
-  function patchNode(item, fontSize, onopen, warning) {
+  function patchNode(item, fontSize, onopen, warning, after) {
     const s = spacingOf(item.crop);
     const { shape, color } = lookOf(item.crop);
-    const group = svg('g', { class: warning ? 'patch warn' : 'patch', tabindex: '0', role: 'button', 'aria-label': warning ? `${item.name}, Fruchtfolge beachten` : item.name });
+    const group = svg('g', { class: warning ? 'patch warn' : 'patch', tabindex: '0', role: 'button', 'aria-label': [item.name, warning && 'Fruchtfolge beachten', after && `danach ${after}`].filter(Boolean).join(', ') });
     const rx = Math.min(4, item.w / 4);
     group.append(svg('rect', { class: 'area', x: item.x, y: item.y, width: item.w, height: item.h, rx, fill: color, stroke: color }));
     const cols = Math.max(1, Math.floor(item.w / (s ? s.plant : 30)));
@@ -143,6 +177,12 @@ const Beds = (() => {
       const mark = svg('text', { class: 'mark', x: item.x + item.w - r, y: item.y + r, 'font-size': r * 1.4 });
       mark.textContent = '!';
       group.append(svg('circle', { class: 'mark-back', cx: item.x + item.w - r, cy: item.y + r, r }), mark);
+    }
+    if (after) {
+      const r = Math.min(fontSize * 0.8, item.h / 2, item.w / 2);
+      const mark = svg('text', { class: 'mark', x: item.x + r, y: item.y + r, 'font-size': r * 1.6 });
+      mark.textContent = '›';
+      group.append(svg('circle', { class: 'next-back', cx: item.x + r, cy: item.y + r, r }), mark);
     }
     group.onclick = e => {
       if (moving) return;
@@ -211,7 +251,7 @@ const Beds = (() => {
     const { W, H } = sizeOf(bed);
     const snap = v => Math.round(v / SNAP) * SNAP;
     const wanted = { x: clamp(snap(x - item.w / 2), W - item.w), y: clamp(snap(y - item.h / 2), H - item.h) };
-    const others = bed.items.filter(o => o.year === item.year && o.id !== item.id);
+    const others = bed.items.filter(o => o.year === item.year && o.id !== item.id && sameTime(o, item));
     const steps = (max, around) => [around, 0, Math.max(0, max),
       ...others.flatMap(o => max === W - item.w ? [o.x - item.w, o.x + o.w] : [o.y - item.h, o.y + o.h])]
       .filter(v => v >= 0 && v <= Math.max(0, max));
@@ -245,6 +285,15 @@ const Beds = (() => {
     const h = Math.min(H, Math.max(10, s.row));
     updateBed(b => {
       const item = { id: Store.newId(), year, name: choice.name, crop: choice.crop, w, h };
+      let { from, to } = defaultSpan(choice.crop);
+      if (month) {
+        /* Im Monat gepflanzt: erst nach dem, was an dieser Stelle vorher stand. */
+        if (month < from || month > to) { from = month; if (to < month) to = 12; }
+        const spot = { x: clamp(x - w / 2, W - w), y: clamp(y - h / 2, H - h), w, h };
+        b.items.filter(o => o.year === year && overlaps(spot, o) && span(o).to < month)
+          .forEach(o => { from = Math.max(from, span(o).to + 1); });
+      }
+      Object.assign(item, { from, to });
       b.items.push(Object.assign(item, freeSpot(b, item, x, y)));
     });
     render();
@@ -257,12 +306,14 @@ const Beds = (() => {
     root.append(svg('rect', { x: 0, y: 0, width: W, height: H, class: 'soil' }));
     for (let x = 10; x < W; x += 10) root.append(svg('line', { class: x % 50 ? 'grid-line' : 'grid-line strong', x1: x, y1: 0, x2: x, y2: H }));
     for (let y = 10; y < H; y += 10) root.append(svg('line', { class: y % 50 ? 'grid-line' : 'grid-line strong', x1: 0, y1: y, x2: W, y2: y }));
-    items.forEach(item => {
-      const node = patchNode(item, fontSize, () => { selected = item.id; go('patch'); }, !!rotation(bed, item));
+    const shown = visible(bed, items);
+    shown.forEach(item => {
+      const after = followersOf(bed, item).map(o => o.name).join(', ');
+      const node = patchNode(item, fontSize, () => { selected = item.id; go('patch'); }, !!rotation(bed, item), after);
       makeDraggable(root, node, bed, item);
       root.append(node);
     });
-    pairs(items).forEach(({ a, b, kind }) => {
+    pairs(shown).forEach(({ a, b, kind }) => {
       const ax = a.x + a.w / 2, ay = a.y + a.h / 2, dx = b.x + b.w / 2 - ax, dy = b.y + b.h / 2 - ay;
       root.append(svg('line', { x1: ax + dx * 0.3, y1: ay + dy * 0.3, x2: ax + dx * 0.7, y2: ay + dy * 0.7, class: kind }));
     });
@@ -311,6 +362,18 @@ const Beds = (() => {
     const relations = pairs(items);
     const warnings = items.map(i => rotation(bed, i)).filter(Boolean);
     const { W, H } = sizeOf(bed);
+    const strip = el('div', { className: 'strip' }, ...['Jahr', ...Plants.MONTHS.map(m => m.slice(0, 3))].map((name, i) => {
+      const b = button(name, () => { month = i; render(); }, i === month ? 'selected' : '');
+      b.setAttribute('aria-label', i ? Plants.MONTHS[i - 1] : 'Ganzes Jahr');
+      b.setAttribute('aria-pressed', String(i === month));
+      return b;
+    }));
+    requestAnimationFrame(() => {
+      const chosen = strip.querySelector('.selected');
+      if (chosen) strip.scrollLeft = chosen.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + chosen.offsetWidth / 2;
+    });
+    const sequences = items.filter(i => !isFollower(bed, i) && followersOf(bed, i).length)
+      .map(i => [i, ...followersOf(bed, i)].map(o => `${o.name} (${spanText(o)})`).join(', dann '));
     return [
       button('Übersicht', () => go('beds'), 'outline back'),
       Plants.select('Beet', beds().map(b => [b.id, b.name]), bed.id, v => { bedId = v; moving = false; render(); }),
@@ -320,8 +383,12 @@ const Beds = (() => {
       yearRow(),
       el('label', {}, 'Pflanze zum Setzen', picker),
       el('p', { className: 'small', textContent: moving ? 'Tippe auf die neue Stelle.' : `Tippe ins Beet, um zu setzen. Tippe auf ein Feld für Details. Zum Ziehen kurz halten. ${H} × ${W} cm, Raster 10 cm.` }),
+      strip,
       drawing(bed, items),
+      sequences.length && !month ? el('p', { className: 'small', textContent: '› = danach folgt noch etwas' }) : null,
       warnings.length ? el('p', { className: 'bad-text', textContent: '! = Fruchtfolge beachten (siehe unten)' }) : null,
+      sequences.length ? el('h2', { textContent: 'Nacheinander' }) : null,
+      ...sequences.map(textContent => el('p', { textContent })),
       el('h2', { textContent: 'Nachbarn' }),
       ...(relations.length
         ? relations.map(r => el('p', { className: r.kind === 'schlecht' ? 'bad-text' : '', textContent:
@@ -360,9 +427,51 @@ const Beds = (() => {
     const warning = rotation(bed, item);
     const need = BedData.needOf(item.crop);
     const family = BedData.familyOf(item.crop);
+    const period = span(item);
+    const setPeriod = values => {
+      updateBed(b => { Object.assign(b.items.find(i => i.id === item.id), period, values); });
+      render();
+    };
+    const months = Plants.MONTHS.map((m, i) => [String(i + 1), m]);
+    const clash = bed.items.find(o => o.year === item.year && o.id !== item.id && sameTime(o, item) && overlaps(o, item));
+    const followers = followersOf(bed, item);
+
+    const picker = el('select', { onchange: () => { next = picker.value; } }, el('option', { value: '', textContent: 'Bitte wählen' }));
+    const all = choices();
+    const suited = after.list.map(c => ({ name: c.name, crop: c.name }));
+    for (const [label, list] of [['Passt danach', suited], ['Meine Pflanzen', all.own], ['Katalog', all.catalog]]) {
+      if (list.length) picker.append(el('optgroup', { label }, ...list.map(c => el('option', { value: c.name, textContent: c.name }))));
+    }
+    picker.value = next;
+    const plantAfter = () => {
+      const choice = [...all.own, ...all.catalog].find(c => c.name === picker.value);
+      if (!choice) { alert('Wähle zuerst die Folgekultur.'); return; }
+      const from = period.to + 1;
+      const usual = defaultSpan(choice.crop).to;
+      const follower = { id: Store.newId(), year: item.year, name: choice.name, crop: choice.crop,
+        x: item.x, y: item.y, w: item.w, h: item.h, from, to: usual >= from ? usual : 12 };
+      const busy = bed.items.filter(o => o.year === item.year && overlaps(follower, o) && span(o).to >= from);
+      if (busy.some(o => span(o).from <= from)) { alert(`Dort steht dann schon ${busy[0].name}.`); return; }
+      busy.forEach(o => { follower.to = Math.min(follower.to, span(o).from - 1); });
+      const id = bed.id;
+      /* Den Zeitraum der Vorkultur festhalten, damit die Reihenfolge bleibt. */
+      if (!updateBed(b => { Object.assign(b.items.find(i => i.id === item.id), period); b.items.push(follower); })) return;
+      next = '';
+      month = from;
+      go('bedplan');
+      showUndo(`${choice.name} ab ${Plants.MONTHS[from - 1]} gepflanzt`, () => Store.update(d => {
+        const b = d.beds.find(b => b.id === id);
+        b.items = b.items.filter(i => i.id !== follower.id);
+      }));
+    };
     return [
       button('Zurück', () => go('bedplan'), 'outline back'),
       el('h2', { textContent: item.name }),
+      el('div', { className: 'filters' },
+        Plants.select('Im Beet von', months, String(period.from), v => setPeriod({ from: Number(v), to: Math.max(Number(v), period.to) })),
+        Plants.select('bis', months, String(period.to), v => setPeriod({ to: Number(v), from: Math.min(Number(v), period.from) }))),
+      el('p', { className: 'small', textContent: 'Der Zeitraum ist ein Richtwert aus dem Katalog. Du kannst ihn ändern.' }),
+      clash ? el('p', { className: 'bad-text', textContent: `Überschneidet sich mit ${clash.name} (${spanText(clash)}).` }) : null,
       el('p', { textContent: s
         ? `Abstand: ${s.row} cm zwischen den Reihen, ${s.plant} cm in der Reihe (${Plants.sourceText(s.source)}). Platz für etwa ${count}.`
         : 'Abstand unbekannt.' }),
@@ -371,10 +480,10 @@ const Beds = (() => {
       stepper('Breite', 'w', W),
       stepper('Länge', 'h', H),
       button('Duplizieren', () => {
-        const copy = Object.assign({}, item, { id: Store.newId() });
+        const copy = Object.assign({}, item, span(item), { id: Store.newId() });
         const id = bed.id;
         const trial = Object.assign({}, copy, freeSpot(bed, copy, item.x + item.w / 2, item.y + item.h * 1.5));
-        const fits = !bed.items.some(o => o.year === trial.year && overlaps(trial, o));
+        const fits = !bed.items.some(o => o.year === trial.year && sameTime(trial, o) && overlaps(trial, o));
         if (!fits) { alert('Im Beet ist kein freier Platz in dieser Größe.'); return; }
         if (!updateBed(b => { b.items.push(trial); })) return;
         go('bedplan');
@@ -391,10 +500,15 @@ const Beds = (() => {
         go('bedplan');
         showUndo(`${copy.name} entfernt`, () => Store.update(d => { d.beds.find(b => b.id === id).items.push(copy); }));
       }, 'wide outline'),
-      el('h2', { textContent: 'Nachkultur' }),
-      el('p', { textContent: after.text }),
-      after.list.length ? el('p', { textContent: after.list.map(c => c.name).join(', ') }) : null,
-      el('p', { className: 'small', textContent: 'Richtwerte aus den Katalogterminen. Bei 300 m eher früh säen oder vorziehen.' })
+      el('h2', { textContent: 'Danach an dieser Stelle' }),
+      ...followers.map(o => el('button', { type: 'button', className: 'entry', onclick: () => { selected = o.id; go('patch'); } },
+        el('span', { textContent: o.name }), el('span', { className: 'small', textContent: spanText(o) }))),
+      ...(period.to < 12 ? [
+        el('p', { textContent: after.text }),
+        el('label', {}, 'Folgekultur', picker),
+        button('Danach pflanzen', plantAfter, 'wide'),
+        el('p', { className: 'small', textContent: 'Richtwerte aus den Katalogterminen. Bei 300 m eher früh säen oder vorziehen.' })
+      ] : [el('p', { className: 'muted', textContent: after.text })])
     ];
   }
 
@@ -499,8 +613,8 @@ const Beds = (() => {
       apply();
     };
     const fit = () => {
-      map.style.height = `${Math.max(260, view.clientHeight - 56)}px`;
       const ratio = image.naturalWidth / image.naturalHeight;
+      map.style.height = `${Math.max(260, Math.min(view.clientHeight - 56, map.clientWidth / ratio))}px`;
       const width = Math.min(map.clientWidth, map.clientHeight * ratio);
       stage.style.width = `${width}px`;
       stage.style.height = `${width / ratio}px`;
@@ -551,12 +665,13 @@ const Beds = (() => {
     return { map, stage };
   }
 
-  const open = id => { bedId = id; moving = false; go('bedplan'); };
+  const open = id => { bedId = id; moving = false; month = 0; next = ''; go('bedplan'); };
   const spotOf = (bed, index) => bed.spot || { x: 0.5, y: 0.2 + (index % 8) * 0.08 };
 
   function marker(map, bed, index) {
     const spot = spotOf(bed, index);
-    const node = button(bed.name, null, 'marker');
+    const node = button(String(index + 1), null, 'marker');
+    node.setAttribute('aria-label', bed.name);
     const show = p => { node.style.left = `${p.x * 100}%`; node.style.top = `${p.y * 100}%`; };
     show(spot);
     let dragged = false;
@@ -606,10 +721,13 @@ const Beds = (() => {
       map = parts.map;
       parts.stage.append(...beds().map((bed, i) => marker(parts.stage, bed, i)));
     }
+    const legend = map && beds().length ? el('ol', { className: 'plan-legend' }, ...beds().map((bed, i) => el('li', {},
+      el('button', { type: 'button', onclick: () => open(bed.id) },
+        el('span', { className: 'number', textContent: String(i + 1) }), el('span', { textContent: bed.name }))))) : null;
     return [
-      map,
-      map && beds().length ? el('p', { className: 'small', textContent: 'Beet antippen oder ziehen. Mit zwei Fingern zoomen.' }) : null,
-      ...beds().map(bed => el('button', { type: 'button', className: 'entry', onclick: () => open(bed.id) },
+      map && el('div', { className: 'plan-row' }, map, legend),
+      map && beds().length ? el('p', { className: 'small', textContent: 'Nummer antippen oder ziehen. Mit zwei Fingern zoomen.' }) : null,
+      ...(map ? [] : beds()).map(bed => el('button', { type: 'button', className: 'entry', onclick: () => open(bed.id) },
         el('span', { textContent: bed.name }), el('span', { className: 'small', textContent: `${bed.length} × ${bed.width} cm` }))),
       beds().length ? null : el('p', { className: 'muted', textContent: 'Noch kein Beet angelegt.' }),
       button('Neues Beet', () => editBed(), 'wide'),

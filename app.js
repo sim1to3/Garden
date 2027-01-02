@@ -1,6 +1,6 @@
 'use strict';
 /* Grundgerüst: Ansichten, Orte, Sicherungsseite, Rückgängig. */
-const APP_VERSION = 'Etappe 8';
+const APP_VERSION = 'Etappe 10';
 const view = document.getElementById('view');
 let current = 'plants';
 let persistent = null;
